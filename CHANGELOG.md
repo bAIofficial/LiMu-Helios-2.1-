@@ -2,6 +2,20 @@
 
 All notable changes to LiMu Helios are documented here. The project follows semantic versioning (`MAJOR.MINOR.PATCH`).
 
+## [Unreleased]
+
+### Added
+
+- **Windows installer EXE:** `installer/Installer.cs` and `installer/build_installer.py` build `dist/LiMu-Helios-2.1-Setup.exe`. It extracts the app to `%LOCALAPPDATA%\LiMu-Helios-2.1` (or `--dir`), runs `install.bat`, downloads and verifies the default model, prepares the embedding model and creates Desktop and Start Menu shortcuts. It updates an existing installation without touching models, runtime, databases or conversations.
+- **Main menu and performance profiles:** a terminal menu with Chat, Code, Low, Efficient and Max options. Low uses 2048-token context and 512-token answers; Efficient keeps 4096/1024; Max uses 8192/2048. The profile changes context size, answer length, retrieval depth and history, persists in `data/state.json`, and is available at runtime with `/profile` and `/menu`.
+- **Code assistant:** the Code menu or `/code <task>` asks the local model for a complete fenced program, saves it in `data/code/`, offers to run Python and JavaScript files, and sends the real error output back to the model to repair failed runs (up to 2 attempts). `/code list` and `/code run <file>` manage saved files.
+- New `/menu`, `/profile` and `/code` commands; unit tests for profiles, the menu and the code assistant (`95 passed, 3 skipped`).
+
+### Changed
+
+- The chat system prompt now tells the model to write complete runnable code in one fenced block and points to the Code menu and `/code`.
+- `config/config.yaml` has a `profile` setting (default `efficient`); `HELIOS_PROFILE` overrides it.
+
 ## [2.1.0] — 2026-12-19
 
 Initial public release of LiMu Helios 2.1.

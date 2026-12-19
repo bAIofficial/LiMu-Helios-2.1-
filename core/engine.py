@@ -435,8 +435,10 @@ class HeliosEngine:
             "- If the local passages do not answer the question, say briefly that the local knowledge does not cover it, then "
             "answer from general knowledge without a local citation.\n"
             "- Adding documents to the local database is retrieval, not training. Do not say that documents changed your weights.\n"
-            "- For code, math or technical tasks, explain your steps enough to be useful. Do not claim to have run tools or code "
-            "unless the user or context shows that you did.\n"
+            "- You can write code. When the user asks for code, give one complete runnable program in a single fenced code "
+            "block with its language name, for example ```python. Explain briefly how it works and how to run it. Do not "
+            "claim to have run tools or code unless the user or context shows that you did. For automatic saving and "
+            "running, the user can use the Code menu or /code.\n"
         )
         if self.memory_store is not None:
             prefs = self.memory_store.list_preferences()

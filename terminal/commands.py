@@ -13,11 +13,13 @@ from typing import Any
 
 from rich.console import Console
 
+from core.coding import CodeAssistant, CodeRunResult, CodingError, language_for_path, runner_available
 from core.configuration import APP_NAME, TAGLINE, VERSION
 from core.engine import EngineError, HeliosEngine, ModelNotLoadedError
 from core.inference import InferenceError
 from core.memory import MemoryError
 from core.model_manager import ModelError
+from core.profiles import PROFILE_ORDER, PROFILES, get_profile, profile_settings
 from knowledge.recent import UpdateError
 from knowledge.source_manager import SourceError
 from monitoring.system_stats import collect_system_snapshot
@@ -53,6 +55,12 @@ COMMAND_HELP: dict[str, str] = {
     "/backup": "Create a verified backup of the memory database.",
     "/restore <path>": "Restore memory from a backup (asks for confirmation).",
     "/version": "Show version and platform information.",
+    "/menu": "Return to the main menu.",
+    "/profile": "Show the active performance profile.",
+    "/profile low|efficient|max": "Switch profile (Low, Efficient, Max) and reload the model.",
+    "/code <task>": "Write code, save it in data/code and offer to run it.",
+    "/code list": "List saved code files in data/code.",
+    "/code run <file>": "Run a saved Python or JavaScript file.",
     "/exit": "Unload the model and leave Helios.",
 }
 
@@ -61,6 +69,7 @@ COMMAND_HELP: dict[str, str] = {
 class CommandOutcome:
     handled: bool
     should_exit: bool = False
+    return_to_menu: bool = False
 
 
 def _flatten(data: dict[str, Any], prefix: str = "") -> list[tuple[str, Any]]:
@@ -145,6 +154,13 @@ class CommandDispatcher:
                     self._out("Screen clear is only available in an interactive terminal. Memory was not changed.")
             elif command == "/settings":
                 self._settings()
+            elif command == "/profile":
+                self._profile(args)
+            elif command == "/code":
+                self._code(args)
+            elif command == "/menu":
+                self._out("Returning to the main menu.")
+                return CommandOutcome(handled=True, return_to_menu=True)
             elif command == "/benchmark":
                 self._benchmark()
             elif command == "/evaluate":
@@ -166,7 +182,16 @@ class CommandDispatcher:
                 self._error(f"Unknown command: {command}. Type /help for the command list.")
         except ModelNotLoadedError as exc:
             self._error(str(exc))
-        except (EngineError, InferenceError, MemoryError, ModelError, UpdateError, SourceError, ValueError) as exc:
+        except (
+            EngineError,
+            InferenceError,
+            CodingError,
+            MemoryError,
+            ModelError,
+            UpdateError,
+            SourceError,
+            ValueError,
+        ) as exc:
             self._error(str(exc))
         except KeyboardInterrupt:
             self._out("\nCommand cancelled.")
@@ -196,12 +221,15 @@ class CommandDispatcher:
                 "/knowledge update [source]",
                 "/evaluate [retrieval|generation [limit]]",
                 "/debug [on|off|export [path]]",
+                "/profile low|efficient|max",
+                "/code list",
+                "/code run <file>",
             }:
                 continue
             self._out(f"  {command:<22} {description}")
         self._out("")
         self._heading("Subcommands")
-        for command in ("/model", "/knowledge", "/memory", "/evaluate", "/debug"):
+        for command in ("/model", "/knowledge", "/memory", "/evaluate", "/debug", "/profile", "/code"):
             for sub, description in COMMAND_HELP.items():
                 if sub.startswith(command + " "):
                     self._out(f"  {sub:<38} {description}")
@@ -953,6 +981,224 @@ class CommandDispatcher:
             f"Memory restored: {result['sessions']} session(s), {result['messages']} message(s). Current session is {self.engine.session_id}."
         )
         return CommandOutcome(handled=True)
+
+    # ---------------------------------------------------------------- profile
+    def switch_profile(self, target: str) -> bool | None:
+        """Apply a Low/Efficient/Max profile and reload the model when it is loaded."""
+        from core.profiles import activate_profile
+
+        engine = self.engine
+        profile, reloaded = activate_profile(engine, target)
+        self._out(f"Profile set to {profile.name}: {profile.summary}")
+        self._out(
+            f"  context {profile.context_length} tokens, max answer {profile.max_tokens} tokens, "
+            f"{profile.retrieval_top_k} sources, history {profile.max_history_messages} messages"
+        )
+        if reloaded is None:
+            self._out("The model is not loaded. The new settings apply the next time it loads.")
+        elif reloaded:
+            if engine.model_loaded and engine.backend is not None:
+                info = engine.backend.info()
+                load_text = f" in {info.load_seconds:.2f} s" if isinstance(info.load_seconds, float) else ""
+                self._out(f"Model reloaded with the {profile.name} profile on {info.backend.upper()}{load_text}.")
+            else:
+                self._out(f"Model reloaded with the {profile.name} profile.")
+        else:
+            self._warn(
+                f"The model could not reload with the {profile.name} profile: {engine.model_error or 'unknown error'}"
+            )
+            self._out("Use /model to check the model, or choose another profile from /menu.")
+        return reloaded
+
+    def _profile(self, args: str) -> None:
+        engine = self.engine
+        tokens = self._split(args)
+        current = get_profile(engine.config.profile)
+        if not tokens:
+            self._heading("Performance profile")
+            self._out(f"Active profile: {current.name} ({current.id}) - {current.summary}")
+            for name, value in profile_settings(current.id):
+                self._out(f"  {name}: {value}")
+            self._out("")
+            self._out("Available profiles:")
+            for profile_id in PROFILE_ORDER:
+                profile = PROFILES[profile_id]
+                marker = "*" if profile_id == current.id else " "
+                self._out(
+                    f" {marker} {profile.name:<9} {profile.summary} "
+                    f"[context {profile.context_length}, max {profile.max_tokens} tokens]"
+                )
+            self._out("Switch with: /profile low | efficient | max")
+            return
+        if len(tokens) != 1:
+            raise EngineError("Usage: /profile [low | efficient | max]")
+        target = tokens[0].lower()
+        if target not in PROFILES:
+            raise EngineError(f"Unknown profile '{tokens[0]}'. Choose one of: {', '.join(PROFILE_ORDER)}.")
+        if target == current.id:
+            self._out(f"Profile {current.name} is already active.")
+            return
+        self.switch_profile(target)
+
+    # ------------------------------------------------------------------- code
+    def _print_token(self, token: str) -> None:
+        self.console.print(token, end="", markup=False, highlight=False, soft_wrap=True)
+
+    def generate_code_interactive(
+        self,
+        task: str,
+        *,
+        language: str | None = None,
+        run_now: bool = False,
+        assistant: CodeAssistant | None = None,
+    ) -> None:
+        engine = self.engine
+        if not engine.model_loaded:
+            raise ModelNotLoadedError(
+                engine.model_error or "No language model is loaded. Install one and use /model switch <id>."
+            )
+        helper = assistant or CodeAssistant(engine)
+        self._out("Writing code with Helios Code ...")
+        self._out("")
+        self.console.print("Helios Code: ", style="bold magenta", end="", markup=False)
+        result = helper.create(task, language, on_token=self._print_token)
+        self._out("")
+        self._out("")
+        if result.path is not None:
+            self._out(f"Saved: {result.path} ({result.language})")
+        metrics = result.metrics or {}
+        if metrics.get("completion_tokens"):
+            self._out(
+                f"[Helios Code: {metrics.get('completion_tokens')} tokens | "
+                f"{float(metrics.get('tokens_per_second', 0.0)):.1f} tok/s | "
+                f"{float(metrics.get('seconds', 0.0)):.2f} s]",
+                style="dim",
+            )
+        if runner_available(result.language) is None:
+            self._out(
+                f"Note: running is supported for Python and JavaScript only. The {result.language} file was saved."
+            )
+            return
+        if not run_now:
+            try:
+                answer = self.input_func("Run it now? [y/N]: ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                self._out("")
+                answer = ""
+            if answer not in {"y", "yes"}:
+                self._out("Not run. Use /code run <file> later if you want to run it.")
+                return
+        self._run_result(helper, result)
+
+    def _run_result(self, assistant: CodeAssistant, result: Any) -> None:
+        self._out(f"Running {result.path.name if result.path else 'code'} ...")
+        try:
+            finished = assistant.run_and_repair(result, on_event=lambda message: self._out(message, style="yellow"))
+        except CodingError as exc:
+            self._error(str(exc))
+            return
+        self._print_run_result(finished.path, finished.run, finished.attempts)
+
+    def _print_run_result(self, path: Path | None, run: CodeRunResult | None, attempts: int = 1) -> None:
+        if run is None:
+            return
+        if path is not None:
+            self._out(f"Code file: {path}")
+        if run.exit_code == 0:
+            status = f"passed in {run.seconds:.2f} s"
+            style = "bold green"
+        elif run.timed_out:
+            status = f"timed out after {run.seconds:.2f} s"
+            style = "bold yellow"
+        else:
+            status = f"failed with exit code {run.exit_code} in {run.seconds:.2f} s"
+            style = "bold red"
+        attempt_text = f", {attempts} generation attempt(s)" if attempts > 1 else ""
+        self._out(f"Run result: {status} ({run.runner or 'runner'}{attempt_text})", style=style)
+        if run.output:
+            self._out("Output:")
+            for line in run.output.splitlines():
+                self._out(f"  {line}")
+        else:
+            self._out("Output: (the program printed nothing)")
+        if run.exit_code != 0:
+            self._out(f"To run it again later: /code run {path.name if path else '<file>'}")
+
+    def _run_saved_file(self, assistant: CodeAssistant, path: Path) -> None:
+        language = language_for_path(path)
+        if runner_available(language) is None:
+            raise EngineError(
+                f"Cannot run {language} files here. Running is supported for Python and JavaScript (Node.js)."
+            )
+        self._out(f"Running {path.name} ...", style="bold")
+        run = assistant.run_file(path, language)
+        self._print_run_result(path, run)
+
+    def _code(self, args: str) -> None:
+        engine = self.engine
+        raw = args.strip()
+        if not raw:
+            self._out("Usage: /code <task> [--lang <language>] [--run]")
+            self._out("       /code list")
+            self._out("       /code run <file>")
+            return
+        assistant = CodeAssistant(engine)
+        tokens = self._split(raw)
+        sub = tokens[0].lower()
+        if sub == "list":
+            files = assistant.list_files()
+            if not files:
+                self._out("No code files saved yet. Use /code <task> to create one.")
+                return
+            self._heading("Saved code files")
+            for path in files:
+                try:
+                    size = format_bytes(path.stat().st_size)
+                except OSError:
+                    size = "?"
+                self._out(f"  {path.name}  ({size}, {language_for_path(path)})")
+            self._out(f"Folder: {assistant.code_dir}")
+            return
+        if sub == "run":
+            parts = raw.split(maxsplit=1)
+            raw_path = parts[1].strip().strip('"').strip("'") if len(parts) > 1 else ""
+            if not raw_path:
+                self._error("Usage: /code run <file>")
+                return
+            path = assistant.resolve_file(raw_path)
+            if not path.is_file():
+                self._error(f"Code file not found: {path}")
+                return
+            self._run_saved_file(assistant, path)
+            return
+        language: str | None = None
+        run_now = False
+        task_words: list[str] = []
+        index = 0
+        while index < len(tokens):
+            token = tokens[index]
+            if token in {"--lang", "--language"}:
+                if index + 1 >= len(tokens):
+                    raise EngineError("Usage: --lang <language>, for example --lang python.")
+                language = tokens[index + 1]
+                index += 2
+                continue
+            if token.startswith("--lang=") or token.startswith("--language="):
+                language = token.split("=", 1)[1]
+                index += 1
+                continue
+            if token == "--run":
+                run_now = True
+                index += 1
+                continue
+            task_words.append(token)
+            index += 1
+        task = " ".join(task_words).strip()
+        if not task:
+            raise EngineError(
+                "Describe what the code should do. Example: /code write a Python program that prints prime numbers up to 50"
+            )
+        self.generate_code_interactive(task, language=language, run_now=run_now, assistant=assistant)
 
     # ---------------------------------------------------------------- version
     def _version(self) -> None:

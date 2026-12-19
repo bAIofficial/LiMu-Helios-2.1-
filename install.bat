@@ -93,7 +93,7 @@ echo [5/6] Preparing project directories and verifying the installation ...
 if not exist "data" mkdir "data"
 if not exist "models" mkdir "models"
 if not exist "runtime" mkdir "runtime"
-"%VPY%" scripts\verify_installation.py --check-embeddings
+"%VPY%" scripts\verify_installation.py --check-embeddings --skip-model
 if errorlevel 1 (
   echo ERROR: Installation verification failed. Read the messages above.
   exit /b 1

@@ -7,13 +7,16 @@ from collections.abc import Callable
 
 from rich.console import Console
 
+from core.coding import CodeAssistant, CodingError
 from core.configuration import ConfigError, load_config
 from core.engine import EngineError, HeliosEngine, ModelNotLoadedError
 from core.hardware import runtime_available
 from core.inference import InferenceError
 from core.logging import get_logger
+from core.profiles import PROFILES, apply_profile, get_profile, saved_profile_id
 from terminal.commands import CommandDispatcher
 from terminal.formatting import format_bytes, format_mib, make_console, print_banner
+from terminal.menu import MENU_CHOICES, print_main_menu
 from terminal.streaming import render_response
 
 log = get_logger("terminal")
@@ -41,6 +44,8 @@ class TerminalInterface:
         print_banner(self.console)
         self._out("")
         self._out("SYSTEM STATUS: INITIALIZING")
+        profile = get_profile(config.profile)
+        self._out(f"PROFILE: {profile.name.upper()} - {profile.summary}")
         self._out("INFERENCE ENGINE: CHECKING")
         cpu_ready = runtime_available(config.runtime_dir, "cpu")
         cuda_ready = runtime_available(config.runtime_dir, "cuda")
@@ -131,22 +136,88 @@ class TerminalInterface:
             self._out("SYSTEM STATUS: READY WITHOUT MODEL", style="bold yellow")
         self._out("Type /help for commands. Type /exit to quit.")
 
-    def run(self) -> None:
+    def select_profile(self, target: str) -> bool | None:
+        """Switch the Low/Efficient/Max profile and reload the model when loaded."""
+        self._out("")
+        return self.dispatcher.switch_profile(target)
+
+    def run_menu(self) -> None:
+        """Show the main menu until the user exits or input ends."""
         while True:
+            self._out("")
+            print_main_menu(self.console, PROFILES[self.engine.config.profile], self.engine.model_loaded)
             try:
-                raw = self.input_func("\nHelios > ")
+                choice = self.input_func("Select an option [1-7]: ").strip().lower()
             except (EOFError, KeyboardInterrupt):
                 self._out("\nGoodbye.")
                 break
+            action = MENU_CHOICES.get(choice)
+            if action is None:
+                if choice:
+                    self._out(
+                        "Unknown option. Enter a number from 1 to 7, or a name such as chat, code, low, efficient, max."
+                    )
+                continue
+            if action == "exit":
+                self._out("Goodbye.")
+                break
+            if action in {"chat", "code"}:
+                self._out("")
+                if self.run(mode=action):
+                    break
+            elif action in PROFILES:
+                self.select_profile(action)
+            elif action == "status":
+                self.dispatcher.run("/info")
+                self.dispatcher.run("/stats")
+
+    def run(self, mode: str = "chat") -> bool:
+        """Run the chat or code loop. Return True when the whole app should exit."""
+        prompt = "\nHelios > " if mode == "chat" else "\nHelios code > "
+        while True:
+            try:
+                raw = self.input_func(prompt)
+            except (EOFError, KeyboardInterrupt):
+                self._out("\nGoodbye.")
+                return True
             line = raw.strip()
             if not line:
                 continue
             if line.startswith("/"):
                 outcome = self.dispatcher.run(line)
                 if outcome.should_exit:
-                    break
+                    return True
+                if outcome.return_to_menu:
+                    return False
                 continue
-            self.respond(line)
+            if mode == "code":
+                self.respond_code(line)
+            else:
+                self.respond(line)
+
+    def respond_code(self, user_text: str) -> None:
+        if not self.engine.model_loaded:
+            message = self.engine.model_error or "No language model is loaded."
+            self._out(f"Cannot write code yet: {message}")
+            self._out(
+                "Use /model list to see models, then install one with scripts/download_model.py and /model switch <id>."
+            )
+            return
+        self._out("")
+        try:
+            self.dispatcher.generate_code_interactive(user_text, assistant=CodeAssistant(self.engine))
+        except KeyboardInterrupt:
+            self._out("\n[Code generation cancelled.]")
+        except ModelNotLoadedError as exc:
+            self._out("")
+            self._out(f"Cannot write code: {exc}")
+        except (EngineError, InferenceError, CodingError) as exc:
+            self._out("")
+            self._out(f"Error during code generation: {exc}", style="bold red")
+        except Exception as exc:
+            log.exception("Unexpected code failure")
+            self._out("")
+            self._out(f"Unexpected error during code generation: {exc}", style="bold red")
 
     def respond(self, user_text: str) -> None:
         if not self.engine.model_loaded:
@@ -183,10 +254,13 @@ def run_cli(config_path: str | None = None) -> int:
     engine: HeliosEngine | None = None
     try:
         config = load_config(config_path)
+        saved = saved_profile_id(config.state_file)
+        if saved is not None and saved != config.profile:
+            apply_profile(config, saved, persist=False)
         engine = HeliosEngine(config)
         interface = TerminalInterface(engine)
         interface.startup(load_model=True)
-        interface.run()
+        interface.run_menu()
         return 0
     except ConfigError as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)

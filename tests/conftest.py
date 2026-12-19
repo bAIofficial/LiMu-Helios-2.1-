@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+import zlib
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -83,7 +84,8 @@ class ToyEmbeddings:
             values[index] = float(sum(lowered.count(word) for word in words))
         if not np.any(values):
             for token in lowered.split():
-                values[hash(token) % self.dimension] += 1.0
+                # zlib.crc32 is stable across processes, unlike the built-in hash().
+                values[zlib.crc32(token.encode("utf-8")) % self.dimension] += 1.0
         norm = float(np.linalg.norm(values))
         return values / norm if norm > 0 else np.ones(self.dimension, dtype=np.float32) / np.sqrt(self.dimension)
 

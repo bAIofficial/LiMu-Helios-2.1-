@@ -38,8 +38,11 @@ Checks below were run on the development machine: Windows 11, Python 3.13.13, In
 | Real generation evaluation | Verified (partial) | 3 of 14 items scored in the terminal session: keyword coverage 1.000; this is a rough keyword check, not a standard benchmark |
 | Benchmark command | Verified | Measured on this machine, see [Measured results](#measured-results-from-the-development-machine) |
 | Terminal application (`python main.py`, `run.bat`) | Verified | Startup, streaming chat, `/sources`, `/evaluate`, `/benchmark`, `/stats`, `/exit` checked in a real session |
-| Unit tests, lint, format, type checks | Verified | 83 unit tests passed; Ruff, Ruff format and mypy passed |
-| Integration tests | Verified | 3 passed with `HELIOS_RUN_INTEGRATION=1` |
+| Unit tests, lint, format, type checks | Verified | 95 unit tests passed; Ruff, Ruff format and mypy passed |
+| Integration tests | Verified | 3 passed with `HELIOS_RUN_INTEGRATION=1` (run before the profile/code additions) |
+| Windows installer EXE | Verified (shortcuts not tested) | Built `dist/LiMu-Helios-2.1-Setup.exe`; a full install into a temp folder (extract, `.venv`, dependencies, llama.cpp runtime, model download, embeddings) exited 0, and the installed copy started. Shortcut creation was not tested (the test used `--no-shortcuts`). |
+| Main menu, Low/Efficient/Max profiles | Verified on the installed copy | Real session: menu → Code → run → `/menu` → Low (model reloaded on CUDA in 1.07 s) → Chat answered; the profile is saved for the next start. |
+| Code assistant | Verified | Real Qwen2.5-1.5B reply: generated `for i in range(1, 6): print(i)`, saved it in `data/code/`, ran it and printed 1–5 (exit 0, 0.07 s). The repair loop is verified with a scripted backend in unit tests, not yet on a real failed program. |
 | LoRA pipeline | Partially verified | Real 2-step CPU run with a tiny random test model, checkpoint save/resume and adapter evaluation; **no real Qwen fine-tune was run** |
 | CUDA LoRA / QLoRA | **Not verified** | Only a CPU PyTorch build was available here; QLoRA needs Linux/WSL2 + CUDA + bitsandbytes |
 | Live Wikipedia API update | **Failed with HTTP 403 here** | Wikimedia robot policy rejected the Python client from this network; failure is reported cleanly |
@@ -57,7 +60,10 @@ Checks below were run on the development machine: Windows 11, Python 3.13.13, In
 - **Optional recent-information updates** — off by default; RSS/Atom feeds and Wikipedia API updates with date filtering, logs, duplicate detection and per-item failure recovery. Offline knowledge is never described as current.
 - **Local memory** — SQLite conversation sessions, optional persistent preferences, search, export (Markdown/JSON), import, backup and restore. Persistent memory can be disabled completely.
 - **Fine-tuning pipeline** — dataset cleaning, splitting, tokenization, LoRA (and QLoRA where supported), checkpoints, resume, adapter evaluation and manifests. It saves adapters, not GGUF files.
-- **Terminal interface** — real status checks, streaming output, source listing, timing/token footer and 25 slash commands.
+- **Terminal interface and menu** — real status checks, a main menu with Chat, Code, Status and three performance profiles (Low, Efficient, Max), streaming output, source listing, timing/token footer and 29 slash commands.
+- **Code assistant** — the Code menu or `/code <task>` asks the local model for a complete program, saves it under `data/code/`, runs Python and JavaScript files after your confirmation, and sends the real error output back to the model to repair a failed run (up to 2 repairs).
+- **Performance profiles** — Low, Efficient and Max presets change context size, answer length, retrieval depth and history. Choose one in the menu or with `/profile`; the choice is saved for the next start.
+- **Windows installer EXE** — `installer\build_installer.py` builds `dist\LiMu-Helios-2.1-Setup.exe`, which installs everything for the current user: project files, `.venv`, dependencies, llama.cpp runtime, the verified default model, the embedding model and shortcuts.
 - **Developer mode and monitoring** — `/debug`, `/debug export`, live CPU/RAM/GPU/VRAM statistics, model load time, tokens per second, context usage, database size and retrieval latency.
 - **Tested and documented** — 83 unit tests, 3 opt-in real integration tests, reusable evaluation datasets, CI workflow, installers and honest documentation.
 
@@ -72,6 +78,24 @@ Target: Windows 10/11, Python 3.11–3.13, NVIDIA RTX 4050 6 GB VRAM, 16 GB RAM,
 
 ## Quick start (Windows)
 
+### Option A: installer EXE
+
+Build the installer once (or use the one in `dist\`):
+
+```bat
+.venv\Scripts\python.exe installer\build_installer.py
+```
+
+Then double-click `dist\LiMu-Helios-2.1-Setup.exe`, or run it from a terminal:
+
+```bat
+dist\LiMu-Helios-2.1-Setup.exe
+```
+
+The installer extracts the app to `%LOCALAPPDATA%\LiMu-Helios-2.1`, runs `install.bat` (`.venv`, dependencies, llama.cpp runtime), downloads and verifies the default model, prepares the embedding model, and creates Desktop and Start Menu shortcuts. It needs Python 3.11–3.13 and internet access. Options: `--dir <folder>`, `--skip-model`, `--no-shortcuts`, `--no-pause`. See [installer/README.md](installer/README.md).
+
+### Option B: scripts in the project folder
+
 ```bat
 install.bat
 .venv\Scripts\python.exe scripts\download_model.py
@@ -80,7 +104,7 @@ run.bat
 
 1. `install.bat` detects Python 3.11–3.13, creates `.venv`, installs Python dependencies, downloads the llama.cpp runtime (CPU, plus CUDA when an NVIDIA GPU is found), prepares directories and verifies the installation, including the local embedding model.
 2. `scripts\download_model.py` downloads the default model (Qwen2.5-1.5B-Instruct Q4_K_M, about 1.1 GB) from Hugging Face and checks its size and SHA-256. Model weights are not included in this repository.
-3. `run.bat` starts `python main.py`.
+3. `run.bat` starts `python main.py` and shows the main menu: **Chat**, **Code**, **Low**, **Efficient**, **Max**, **Status** or **Exit**.
 
 You can also start directly with:
 
@@ -137,6 +161,9 @@ Type `/help` inside Helios for the built-in reference.
 | `/memory`, `/memory clear [--all]`, `/memory search <query>`, `/memory sessions`, `/memory new [title]`, `/memory switch <id>`, `/memory export [path]`, `/memory import <path>`, `/memory pref ...` | Manage local conversation memory and preferences |
 | `/history`, `/clear` | Show the current conversation; clear the terminal screen |
 | `/settings` | Read-only view of effective settings |
+| `/menu` | Return to the main menu |
+| `/profile [low\|efficient\|max]` | Show or switch the performance profile; reloads the model when loaded |
+| `/code <task> [--lang <language>] [--run]`, `/code list`, `/code run <file>` | Write code, save it in `data/code/`, list saved files or run a Python/JavaScript file |
 | `/benchmark` | Two real generations plus a retrieval measurement; writes a JSON report |
 | `/evaluate retrieval`, `/evaluate generation [limit]` | Run reproducible local evaluation; writes a JSON report |
 | `/debug [on\|off]`, `/debug export [path]` | Developer diagnostics and sanitized report export |
@@ -203,7 +230,7 @@ These are single-machine observations from 2026-12-19, not general performance c
 ## Tests and development checks
 
 ```bash
-python -m pytest -q                          # 83 unit tests; 3 integration tests skipped
+python -m pytest -q                          # 95 unit tests; 3 integration tests skipped
 HELIOS_RUN_INTEGRATION=1 python -m pytest -q -m integration   # needs runtime, models, embedding cache
 ruff check .
 ruff format --check .
@@ -219,9 +246,10 @@ python scripts/verify_installation.py --require-model --check-embeddings
 ```
 LiMu-Helios-2.1/
 ├── main.py, run.bat, install.bat, update.bat, uninstall.bat
-├── core/            Engine, inference, model manager, hardware, memory, configuration, logging, downloads
+├── core/            Engine, inference, model manager, hardware, memory, configuration, logging, downloads, profiles, coding
 ├── knowledge/       Loader, embeddings, vector store, ranking, retriever, citations, ingestion, sources, recent updates
-├── terminal/        Interface, commands, formatting, streaming
+├── terminal/        Interface, main menu, commands, formatting, streaming
+├── installer/       Windows installer source (Installer.cs) and build script
 ├── monitoring/      System statistics and performance records
 ├── training/        Dataset preparation, cleaning, tokenization, LoRA/QLoRA fine-tuning, evaluation
 ├── scripts/         Runtime setup, model download, verification, smoke test, imports and updates

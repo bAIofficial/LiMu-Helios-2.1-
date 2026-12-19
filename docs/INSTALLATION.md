@@ -10,6 +10,26 @@ LiMu Helios 2.1 targets Windows 10/11 with Python 3.11–3.13, 16 GB RAM and an 
 - Optional NVIDIA GPU with a recent driver for CUDA inference. No CUDA Toolkit installation is required: `scripts/setup_runtime.py` downloads the CUDA llama.cpp build including its runtime DLLs.
 - Disk space: roughly 4–6 GB for the runtime, default model, optional fallback model, dependencies and data.
 
+## Windows: installer EXE
+
+`dist\LiMu-Helios-2.1-Setup.exe` (built with `.venv\Scripts\python.exe installer\build_installer.py`) installs everything for the current user:
+
+1. Extracts the project files to `%LOCALAPPDATA%\LiMu-Helios-2.1` (or `--dir <folder>`).
+2. Runs `install.bat`: `.venv`, Python dependencies, llama.cpp runtime (CPU, plus CUDA when an NVIDIA GPU is present) and verification.
+3. Downloads the default model (about 1.1 GB) and verifies its size and SHA-256.
+4. Runs `verify_installation.py --require-model --check-embeddings` to prepare the local embedding model.
+5. Creates a "LiMu Helios 2.1" shortcut on the Desktop and in the Start Menu.
+
+Run it by double-clicking it, or from a terminal:
+
+```bat
+dist\LiMu-Helios-2.1-Setup.exe
+dist\LiMu-Helios-2.1-Setup.exe --dir D:\LiMu-Helios-2.1
+dist\LiMu-Helios-2.1-Setup.exe --skip-model --no-shortcuts --no-pause
+```
+
+The installer needs Python 3.11–3.13 and internet access. Running it again over an existing installation updates the project files and keeps `models`, `runtime`, `data` and `.venv`. See [../installer/README.md](../installer/README.md).
+
 ## Windows: `install.bat`
 
 Run `install.bat` from the project folder. It performs these real steps and stops with an error message if any fails:
@@ -108,6 +128,7 @@ Check https://pytorch.org/get-started/locally/ for the current index URL matchin
 ## Configuration
 
 - Main config: `config/config.yaml`.
+- Performance profile: `profile: low | efficient | max` in `config/config.yaml`, or choose it in the main menu or with `/profile`. A profile sets context length, answer length, retrieval depth and history; the last choice is saved in `data/state.json`. `HELIOS_PROFILE` overrides the file at startup.
 - Local overrides: copy to `config/user.yaml` and set `HELIOS_CONFIG=config/user.yaml`, set environment variables, or use `.env` (see `.env.example`). `.env` is gitignored.
 - Environment variables: `HELIOS_CONFIG`, `HELIOS_DATA_DIR`, `HELIOS_MODELS_DIR`, `HELIOS_RUNTIME_DIR`, `HELIOS_PORT`, `HELIOS_THREADS`, `HELIOS_INTERNET_ENABLED`, `HELIOS_LOG_LEVEL`.
 - Key settings: `model.active`, `model.context_length` (default 4096), `model.gpu_layers` (`auto` or a number; 0 = CPU), `server.backend` (`auto|cuda|cpu`), `retrieval.top_k`, `memory.enabled`, `internet.enabled` (default `false`), `ui.stream`, `ui.show_sources`.

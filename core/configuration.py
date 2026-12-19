@@ -10,6 +10,8 @@ from typing import Any
 import yaml
 from dotenv import load_dotenv
 
+from core.profiles import DEFAULT_PROFILE, PROFILES, apply_profile
+
 # Local-first defaults: do not send Hugging Face Hub telemetry or show symlink warnings.
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
@@ -126,6 +128,7 @@ class AppConfig:
     training_output_dir: Path
     user_overrides_path: Path
     developer_mode: bool
+    profile: str
     model: ModelConfig
     generation: GenerationConfig
     embedding: EmbeddingConfig
@@ -354,7 +357,11 @@ def load_config(
         else data_dir / "logs" / "helios.log",
     )
 
-    return AppConfig(
+    profile_name = str(os.environ.get("HELIOS_PROFILE") or raw.get("profile") or DEFAULT_PROFILE).strip().lower()
+    if profile_name not in PROFILES:
+        raise ConfigError(f"profile must be one of: {', '.join(PROFILES)}.")
+
+    config = AppConfig(
         root=project_root,
         config_path=path,
         models_dir=models_dir,
@@ -372,6 +379,7 @@ def load_config(
         training_output_dir=models_dir / "finetuned",
         user_overrides_path=project_root / "config" / "user.yaml",
         developer_mode=_parse_bool(raw.get("developer_mode", False), "developer_mode"),
+        profile=profile_name,
         model=model,
         generation=generation,
         embedding=embedding,
@@ -382,3 +390,6 @@ def load_config(
         ui=ui,
         logging=logging_config,
     )
+    # The profile preset controls context size, answer length, retrieval depth and memory.
+    apply_profile(config, profile_name, persist=False)
+    return config

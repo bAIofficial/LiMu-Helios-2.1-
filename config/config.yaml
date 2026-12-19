@@ -4,6 +4,11 @@
 
 developer_mode: false
 
+# Performance profile: low | efficient | max.
+# A profile sets context_length, max_tokens, retrieval depth and memory limits.
+# You can also change it at runtime in the menu or with /profile.
+profile: efficient
+
 paths:
   models_dir: models
   runtime_dir: runtime
