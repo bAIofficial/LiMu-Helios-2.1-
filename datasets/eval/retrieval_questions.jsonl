@@ -1,0 +1,6 @@
+{"id": "r1", "category": "Technology", "query": "Who created Python and in what year was version 0.9.0 released?", "expected_title": "Python Programming Language (seed note)"}
+{"id": "r2", "category": "Technology", "query": "Which SQLite extension provides full-text search with BM25 ranking?", "expected_title": "SQLite and FTS5 Full-Text Search (seed note)"}
+{"id": "r3", "category": "History", "query": "How was political power divided in the Roman Republic?", "expected_title": "Roman Republic (seed note)"}
+{"id": "r4", "category": "Science", "query": "Which gases do plants use and release during oxygenic photosynthesis?", "expected_title": "Photosynthesis (seed note)"}
+{"id": "r5", "category": "Science", "query": "What is the largest moon in the Solar System and which planet does it orbit?", "expected_title": "Ganymede and the Largest Moons (seed note)"}
+{"id": "r6", "category": "Technology", "query": "What is the difference between TCP and IP in the Internet protocol suite?", "expected_title": "TCP and IP (seed note)"}

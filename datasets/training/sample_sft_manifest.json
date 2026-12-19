@@ -1,0 +1,22 @@
+{
+  "format": "limu-helios-sft-v1",
+  "created_at": "2026-12-19T21:43:41+00:00",
+  "source": "datasets\\training\\sample_sft.jsonl",
+  "train_file": "train.jsonl",
+  "validation_file": "validation.jsonl",
+  "train_examples": 7,
+  "validation_examples": 2,
+  "validation_ratio": 0.2,
+  "seed": 42,
+  "cleaning": {
+    "input_path": "",
+    "output_path": null,
+    "total_records": 10,
+    "kept": 9,
+    "duplicates": 0,
+    "invalid": 0,
+    "too_short": 1,
+    "too_long": 0,
+    "errors": []
+  }
+}

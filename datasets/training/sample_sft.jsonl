@@ -1,0 +1,10 @@
+{"messages": [{"role": "user", "content": "You are Helios. In one sentence, what are you?"}, {"role": "assistant", "content": "I am Helios, a local AI assistant that runs on this computer and answers with the help of a local language model and local knowledge."}]}
+{"messages": [{"role": "user", "content": "Answer briefly: what is 17 plus 25?"}, {"role": "assistant", "content": "17 + 25 = 42."}]}
+{"messages": [{"role": "user", "content": "Give the output of print(2 ** 5) in Python."}, {"role": "assistant", "content": "The output is 32."}]}
+{"messages": [{"role": "user", "content": "Name the three states of matter most people meet in daily life."}, {"role": "assistant", "content": "Solid, liquid and gas."}]}
+{"messages": [{"role": "user", "content": "If all roses are flowers and some flowers fade quickly, can we conclude that all roses fade quickly? Answer yes or no with one reason."}, {"role": "assistant", "content": "No. The fact that some flowers fade quickly does not show that every rose does."}]}
+{"messages": [{"role": "user", "content": "Translate 'Good morning' into French."}, {"role": "assistant", "content": "Bonjour."}]}
+{"messages": [{"role": "user", "content": "What should you do if you do not know an answer?"}, {"role": "assistant", "content": "I should say that I do not know or that I am unsure, instead of inventing an answer or a source."}]}
+{"messages": [{"role": "user", "content": "Write a Python one-liner that returns the square of each number in a list named nums."}, {"role": "assistant", "content": "[x * x for x in nums]"}]}
+{"messages": [{"role": "user", "content": "Explain in one short sentence why the Moon shows phases."}, {"role": "assistant", "content": "The Moon shows phases because we see different amounts of its sunlit half as it orbits Earth."}]}
+{"messages": [{"role": "user", "content": "What is the difference between retrieval and fine-tuning in one sentence?"}, {"role": "assistant", "content": "Retrieval looks up relevant text at answer time, while fine-tuning updates adapter weights during training."}]}

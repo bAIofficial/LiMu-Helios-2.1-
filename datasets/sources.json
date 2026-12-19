@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "notes": "Source definitions for optional imports and internet updates. Always check the current license and terms at the source before redistribution. A license string here is metadata, not legal advice.",
+  "update_sources": [
+    {
+      "id": "wikipedia_featured",
+      "name": "Wikipedia Featured Articles (English)",
+      "type": "wikipedia",
+      "url": "https://en.wikipedia.org/w/api.php",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "category": "Recent update / Wikipedia",
+      "description": "Featured articles from English Wikipedia, selected by most recent revision. Full plain-text extracts with revision dates and article URLs.",
+      "enabled_default": true,
+      "max_items": 2,
+      "query": "Category:Featured_articles"
+    },
+    {
+      "id": "arxiv_ai",
+      "name": "arXiv cs.AI recent submissions",
+      "type": "feed",
+      "url": "https://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&sortOrder=descending&max_results=5",
+      "license": "arXiv API metadata and abstract; arXiv API terms apply",
+      "license_url": "https://info.arxiv.org/help/api/tou.html",
+      "category": "Recent update / Computer Science",
+      "description": "Recent Artificial Intelligence papers from the public arXiv API. Only feed metadata and abstracts are stored, with links to the papers.",
+      "enabled_default": true,
+      "max_items": 3
+    }
+  ],
+  "local_sources": [
+    {
+      "id": "helios_seed",
+      "name": "LiMu Helios seed notes",
+      "type": "local",
+      "path": "datasets/seed",
+      "license": "CC0-1.0",
+      "category": "Seed notes",
+      "description": "A small set of original notes written for this repository to test ingestion and retrieval. This is not a general knowledge corpus."
+    }
+  ]
+}

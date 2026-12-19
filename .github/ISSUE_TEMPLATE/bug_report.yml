@@ -1,0 +1,72 @@
+name: Bug report
+description: Report a reproducible problem in LiMu Helios 2.1
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include API keys, tokens, private documents or other secrets.
+        For security issues, follow SECURITY.md instead of opening a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. Type ...
+        3. See error ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Helios version
+      placeholder: "2.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 10
+        - Windows 11
+        - Ubuntu / Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.13.1"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware and model
+      description: CPU, RAM, GPU, VRAM, active model id and runtime (CPU or CUDA). The /info and /debug commands show these.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Remove private data first. Logs are in data/logs/helios.log and data/logs/llama-server.log.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find this problem.
+          required: true
+        - label: I removed secrets and private data from this report.
+          required: true

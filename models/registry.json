@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "default": "qwen2.5-1.5b-instruct-q4_k_m",
+  "models": [
+    {
+      "id": "qwen2.5-1.5b-instruct-q4_k_m",
+      "name": "Qwen2.5-1.5B-Instruct (Q4_K_M)",
+      "family": "Qwen2.5",
+      "version": "1.5B-Instruct",
+      "parameters_billion": 1.54,
+      "quantization": "Q4_K_M (GGUF)",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/LICENSE",
+      "repo_id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "filename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "download_url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "source_page": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "size_bytes": 1117320736,
+      "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "native_context_length": 32768,
+      "recommended_context_length": 4096,
+      "layer_count": 28,
+      "kv_cache_mb_per_4096_tokens": 128,
+      "runtime_overhead_mb": 384,
+      "languages": ["English", "multilingual"],
+      "notes": "Default model. Strong English instruction following for its size. Fits fully on a 6 GB RTX 4050 at 4K context with room for the KV cache and runtime overhead."
+    },
+    {
+      "id": "qwen2.5-0.5b-instruct-q4_k_m",
+      "name": "Qwen2.5-0.5B-Instruct (Q4_K_M)",
+      "family": "Qwen2.5",
+      "version": "0.5B-Instruct",
+      "parameters_billion": 0.49,
+      "quantization": "Q4_K_M (GGUF)",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/LICENSE",
+      "repo_id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "download_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "source_page": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "size_bytes": 491400032,
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "native_context_length": 32768,
+      "recommended_context_length": 4096,
+      "layer_count": 24,
+      "kv_cache_mb_per_4096_tokens": 64,
+      "runtime_overhead_mb": 384,
+      "languages": ["English", "multilingual"],
+      "notes": "Lightweight fallback for CPU-only systems or systems with less than 8 GB RAM. Less capable than the 1.5B model."
+    }
+  ]
+}

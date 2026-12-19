@@ -1,0 +1,8 @@
+# LiMu Helios 2.1 runtime dependencies (Python 3.11-3.13)
+httpx==0.28.1
+PyYAML==6.0.5
+python-dotenv==1.2.4
+psutil==7.2.2
+rich==15.0.0
+fastembed==0.10.0
+pypdf==7.4.2

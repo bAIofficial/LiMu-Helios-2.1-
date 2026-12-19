@@ -1,0 +1,2 @@
+{"messages": [{"role": "user", "content": "Name the three states of matter most people meet in daily life."}, {"role": "assistant", "content": "Solid, liquid and gas."}]}
+{"messages": [{"role": "user", "content": "Write a Python one-liner that returns the square of each number in a list named nums."}, {"role": "assistant", "content": "[x * x for x in nums]"}]}

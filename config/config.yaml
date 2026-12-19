@@ -1,0 +1,83 @@
+# LiMu Helios 2.1 configuration.
+# Relative paths resolve from the project root. Edit this file, or copy it to
+# config/user.yaml and point HELIOS_CONFIG at the copy.
+
+developer_mode: false
+
+paths:
+  models_dir: models
+  runtime_dir: runtime
+  data_dir: data
+  datasets_dir: datasets
+
+model:
+  # Must match an id in models/registry.json
+  active: qwen2.5-1.5b-instruct-q4_k_m
+  # Context window in tokens. Larger values use more RAM/VRAM.
+  context_length: 4096
+  # "auto", or a fixed number of layers to offload (0 = CPU only).
+  gpu_layers: auto
+  # null = auto-detect logical CPU cores minus one (bounded to 2..12).
+  threads: null
+  batch_size: 512
+  flash_attention: true
+
+server:
+  # auto | cuda | cpu. "auto" uses CUDA when a CUDA runtime and GPU exist.
+  backend: auto
+  # The local inference server always binds to loopback.
+  host: 127.0.0.1
+  port: 8090
+  startup_timeout_seconds: 240
+  generation_timeout_seconds: 600
+  llama_version: b13525
+
+generation:
+  temperature: 0.7
+  top_p: 0.9
+  top_k: 40
+  repeat_penalty: 1.1
+  max_tokens: 1024
+  # -1 = random seed on every request
+  seed: -1
+
+embedding:
+  # Downloaded by fastembed on first use (cached under data/).
+  model: BAAI/bge-small-en-v1.5
+  dimension: 384
+  batch_size: 32
+
+retrieval:
+  enabled: true
+  top_k: 5
+  candidate_k: 30
+  semantic_weight: 0.65
+  keyword_weight: 0.35
+  min_score: 0.0
+  # Chunk size and overlap are measured in characters.
+  chunk_size: 900
+  chunk_overlap: 150
+  max_context_chars: 6000
+
+memory:
+  # false disables conversation storage completely.
+  enabled: true
+  max_history_messages: 12
+  search_limit: 10
+
+internet:
+  # Off by default. Enable only for /knowledge update and URL imports.
+  enabled: false
+  request_timeout_seconds: 30
+  max_items_per_source: 5
+  max_age_days: 30
+
+ui:
+  stream: true
+  show_sources: true
+  color: true
+  max_source_preview_chars: 240
+
+logging:
+  level: INFO
+  file: data/logs/helios.log

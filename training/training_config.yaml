@@ -1,0 +1,45 @@
+# LiMu Helios 2.1 - LoRA / QLoRA supervised fine-tuning configuration.
+# This trains an adapter on top of a base model. It does NOT pretrain a model
+# from scratch. See docs/TRAINING.md for hardware guidance (RTX 4050 6 GB).
+
+base_model: Qwen/Qwen2.5-0.5B-Instruct
+method: lora              # lora | qlora (qlora needs Linux + CUDA + bitsandbytes)
+output_dir: models/finetuned/helios-sft-v1
+
+train_file: datasets/training/sample_sft_train.jsonl
+validation_file: datasets/training/sample_sft_validation.jsonl
+
+max_seq_length: 512
+epochs: 1
+max_steps: -1             # -1 = use epochs
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+learning_rate: 0.0002
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+weight_decay: 0.01
+
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+# auto: bf16/fp16 on CUDA when supported, fp32 on CPU
+precision: auto
+
+gradient_checkpointing: true
+logging_steps: 1
+save_steps: 25
+eval_steps: 25
+save_total_limit: 3
+seed: 42
+resume_from_checkpoint: null
+trust_remote_code: false

@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest an improvement or new capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what blocks you today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior you want and which module it belongs to (core, knowledge, training, terminal, monitoring).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: Is this mainly for limited hardware (for example 6 GB VRAM)?
+      options:
+        - "No"
+        - "Yes"
+        - "Not sure"
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This does not require a paid external API for core functionality.
+          required: true
+        - label: I understand that RAG (adding documents) is not model training.
+          required: true

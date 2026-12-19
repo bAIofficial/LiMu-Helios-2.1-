@@ -1,0 +1,52 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Local runtime and generated data
+runtime/
+data/
+backups/
+logs/
+*.log
+
+# Models and datasets: never commit weights or raw corpora
+models/*.gguf
+models/finetuned/
+models/merged/
+datasets/raw/
+datasets/processed/
+datasets/cache/
+datasets/.cache/
+datasets/training/split/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+
+# Local user overrides and reports
+config/user.yaml
+evaluation/reports/
+reports/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

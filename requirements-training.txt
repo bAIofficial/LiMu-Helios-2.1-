@@ -1,0 +1,12 @@
+# Optional fine-tuning dependencies. Install after the base requirements.
+# For NVIDIA GPU training, install the CUDA build of PyTorch first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# QLoRA also needs a working bitsandbytes build (Linux + NVIDIA CUDA is the
+# supported path; see docs/TRAINING.md).
+torch==2.16.0
+transformers==5.27.1
+peft==0.22.0
+datasets==5.2.0
+accelerate==1.16.0
+safetensors==0.8.0
+Jinja2==3.1.6
