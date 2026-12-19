@@ -2,9 +2,9 @@
 
 All notable changes to LiMu Helios are documented here. The project follows semantic versioning (`MAJOR.MINOR.PATCH`).
 
-## [Unreleased]
+## [2.1.0] — 2026-12-19
 
-### Added
+### Added after the first upload
 
 - **Windows installer EXE:** `installer/Installer.cs` and `installer/build_installer.py` build `dist/LiMu-Helios-2.1-Setup.exe`. It extracts the app to `%LOCALAPPDATA%\LiMu-Helios-2.1` (or `--dir`), runs `install.bat`, downloads and verifies the default model, prepares the embedding model and creates Desktop and Start Menu shortcuts. It updates an existing installation without touching models, runtime, databases or conversations.
 - **Main menu and performance profiles:** a terminal menu with Chat, Code, Low, Efficient and Max options. Low uses 2048-token context and 512-token answers; Efficient keeps 4096/1024; Max uses 8192/2048. The profile changes context size, answer length, retrieval depth and history, persists in `data/state.json`, and is available at runtime with `/profile` and `/menu`.
@@ -16,11 +16,11 @@ All notable changes to LiMu Helios are documented here. The project follows sema
 - The chat system prompt now tells the model to write complete runnable code in one fenced block and points to the Code menu and `/code`.
 - `config/config.yaml` has a `profile` setting (default `efficient`); `HELIOS_PROFILE` overrides it.
 
-## [2.1.0] — 2026-12-19
+### Initial release notes
 
 Initial public release of LiMu Helios 2.1.
 
-### Added
+### Initial features
 
 - **Local inference:** llama.cpp `b13525` server integration (CPU and CUDA runtimes downloaded by `scripts/setup_runtime.py`), GGUF model registry and verified downloader, streaming token output, usage-based token metrics, server-log parsing for offloaded GPU layers and CUDA buffer size, loopback-only binding and clean unload.
 - **Hardware planning:** automatic CPU/RAM/NVIDIA detection, memory-plan estimates for weights/KV cache/overhead, automatic CUDA selection with CPU fallback and warnings, configurable context length, GPU layers, backend and threads.
