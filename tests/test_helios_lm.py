@@ -12,7 +12,7 @@ import torch
 
 from core.configuration import PROJECT_ROOT, ConfigError, load_config
 from core.engine import HeliosEngine
-from core.helios_backend import HeliosBackend, format_chat_messages
+from core.helios_backend import HeliosBackend, fit_chat_prompt, format_chat_messages
 from helios_lm.checkpoint import load_checkpoint, save_checkpoint, verify_checkpoint
 from helios_lm.config import ModelConfig, get_config
 from helios_lm.model import HeliosLM, verify_parameters
@@ -84,15 +84,15 @@ def test_prototype_real_model_summary_matches_estimate() -> None:
 
 def test_helios_runtime_configuration(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     config = load_config(PROJECT_ROOT / "config" / "config.yaml", root=PROJECT_ROOT, use_env=False)
-    assert config.helios.runtime == "llama"
+    assert config.helios.runtime == "helios"
     assert config.helios.device == "auto"
-    monkeypatch.setenv("HELIOS_RUNTIME", "helios")
+    monkeypatch.setenv("HELIOS_RUNTIME", "llama")
     overridden = load_config(PROJECT_ROOT / "config" / "config.yaml", root=PROJECT_ROOT, use_env=False)
-    assert overridden.helios.runtime == "helios"
+    assert overridden.helios.runtime == "llama"
     monkeypatch.delenv("HELIOS_RUNTIME")
     text = (PROJECT_ROOT / "config" / "config.yaml").read_text(encoding="utf-8")
     bad = tmp_path / "bad.yaml"
-    bad.write_text(text.replace("  runtime: llama", "  runtime: quantum", 1), encoding="utf-8")
+    bad.write_text(text.replace("  runtime: helios", "  runtime: quantum", 1), encoding="utf-8")
     with pytest.raises(ConfigError, match="helios.runtime"):
         load_config(bad, root=PROJECT_ROOT, use_env=False)
 
@@ -241,6 +241,14 @@ def test_real_training_loop_saves_checkpoints_and_resumes(tmp_path: Path) -> Non
 
 def test_helios_backend_and_engine_runtime(tmp_path: Path) -> None:
     checkpoint_dir, tokenizer_path, _ = _save_tiny_checkpoint(tmp_path)
+    tokenizer = ByteBPETokenizer.load(tokenizer_path)
+    fitted = fit_chat_prompt(
+        tokenizer,
+        [{"role": "system", "content": "Instructions: " * 80}, {"role": "user", "content": "What is a fox?"}],
+        budget=10,
+    )
+    assert len(fitted) <= 10
+    assert fitted[0] == tokenizer.user_id and fitted[-1] == tokenizer.assistant_id
     backend = HeliosBackend(
         checkpoint=checkpoint_dir,
         tokenizer=tokenizer_path,

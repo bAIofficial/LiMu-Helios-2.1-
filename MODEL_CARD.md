@@ -1,10 +1,10 @@
 # Model Card — LiMu Helios 2.1
 
-LiMu Helios 2.1 is an application that runs third-party open-weight language models locally through llama.cpp. This repository does **not** train or ship the base model weights. Model files are downloaded by `scripts/download_model.py` from their official repositories and verified by size and SHA-256.
+LiMu Helios 2.1 is a local AI assistant whose default language model is **Helios**, its own from-scratch decoder-only Transformer in `helios_lm/` with randomly initialized weights and its own byte-level BPE tokenizer. It does not load any pretrained weights. Optional third-party Qwen GGUF models can still run locally through llama.cpp by setting `helios.runtime: llama`.
 
-## Native Helios from-scratch model (`helios_lm`)
+## Native Helios from-scratch model (`helios_lm`) — default runtime
 
-Separate from the Qwen models below, the repository now contains an own decoder-only Transformer in `helios_lm/` with randomly initialized weights and its own byte-level BPE tokenizer. It does not load any pretrained weights.
+Status: **PARTIALLY TRAINED** (1.72M prototype only). The 1.5B-2B target is **not reached** by a trained model.
 
 | Field | Prototype (trained) | Final target (not trained) |
 |---|---|---|
@@ -21,11 +21,13 @@ Separate from the Qwen models below, the repository now contains an own decoder-
 | SFT | 40 steps on 7 sample examples; val loss rose to 5.56 (overfit) | not started |
 | Checkpoints | `models/helios/runs/prototype/checkpoints/step-000500` ... `step-015000` (local, gitignored) | none |
 
-Quality: the prototype generates English-like surface text with punctuation but is incoherent and not factual. It is not a replacement for the default chat model; the terminal keeps Qwen via llama.cpp as default and offers native Helios with `HELIOS_RUNTIME=helios`. Full report, commands, hardware analysis and limitations: [docs/HELIOS_FROM_SCRATCH.md](docs/HELIOS_FROM_SCRATCH.md).
+Quality: the prototype generates English-like surface text with punctuation but is incoherent and not factual. The terminal now defaults to this native Helios prototype (`helios.runtime: helios`). Set `HELIOS_RUNTIME=llama` (or `helios.runtime: llama` in `config/config.yaml`) to use Qwen via llama.cpp instead. Full report, commands, hardware analysis and limitations: [docs/HELIOS_FROM_SCRATCH.md](docs/HELIOS_FROM_SCRATCH.md).
 
-## Registered language models
+## Optional Qwen GGUF models (llama.cpp runtime)
 
-| Field | Default | Lightweight fallback |
+These models are not the default. Use them with `HELIOS_RUNTIME=llama` or `helios.runtime: llama`.
+
+| Field | Registered | Lightweight fallback |
 |---|---|---|
 | Registry id | `qwen2.5-1.5b-instruct-q4_k_m` | `qwen2.5-0.5b-instruct-q4_k_m` |
 | Base model | Qwen2.5-1.5B-Instruct | Qwen2.5-0.5B-Instruct |
@@ -74,7 +76,8 @@ The memory plan is a conservative estimate; driver, desktop and other applicatio
 
 - Medical, legal, financial or safety-critical decisions without qualified human review.
 - Any claim of frontier-model accuracy, certified factuality or complete safety filtering.
-- Training a large language model from scratch on a consumer PC (not supported or claimed).
+- Training a large language model from scratch on a consumer PC (not supported or claimed; the 1.72M prototype ran on CPU, but the 1.5B-2B presets need a large GPU and corpus).
+- Treating Helios prototype text as factual or as a replacement for a general chat model.
 - Treating RAG imports as model training, or treating the small seed/evaluation sets as a broad knowledge corpus.
 
 ## Known limitations

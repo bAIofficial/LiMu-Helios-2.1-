@@ -14,7 +14,7 @@ LiMu Helios 2.1 does not bundle a large knowledge corpus, raw Wikipedia dumps, F
 | `datasets/training/sample_sft_train.jsonl` / `sample_sft_validation.jsonl` | Prepared split of the sample SFT data (seed 42) | 7 train / 2 validation | CC0-1.0, original |
 | `datasets/sources.json` | Source definitions (URLs, license labels, categories, item caps) | 2 update sources, 1 local preset | Metadata only |
 
-These files exist to test and demonstrate the pipeline. **They are not a general knowledge corpus and are not enough to make Helios broadly knowledgeable.** Broader knowledge comes from the base model and from documents you import.
+These files exist to test and demonstrate the pipeline. **They are not a general knowledge corpus and are not enough to make Helios broadly knowledgeable.** Broader knowledge comes from the language model (the trained Helios prototype is very small) and from documents you import.
 
 ## Helios from-scratch pretraining data
 
@@ -30,7 +30,7 @@ Downloaded files, their SHA-256 hashes, filtering counts and licenses are record
 
 | Component | Use | License / terms | Link |
 |---|---|---|---|
-| Qwen2.5-1.5B-Instruct and Qwen2.5-0.5B-Instruct GGUF | Default and fallback language models (downloaded separately) | Apache-2.0 | https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF |
+| Qwen2.5-1.5B-Instruct and Qwen2.5-0.5B-Instruct GGUF | Optional fallback language models for the llama.cpp runtime (`HELIOS_RUNTIME=llama`); downloaded separately | Apache-2.0 | https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF |
 | `BAAI/bge-small-en-v1.5` via FastEmbed | Local embeddings (downloaded separately by fastembed) | MIT | https://huggingface.co/BAAI/bge-small-en-v1.5 |
 | llama.cpp release `b13525` | Local inference server binaries (downloaded separately) | MIT | https://github.com/ggml-org/llama.cpp |
 | FastEmbed | ONNX embedding runtime | Apache-2.0 | https://github.com/qdrant/fastembed |

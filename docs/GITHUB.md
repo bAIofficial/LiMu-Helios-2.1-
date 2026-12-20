@@ -38,7 +38,7 @@ This repository folder is ready to become its own GitHub repository. Do not incl
    git push -u origin main
    ```
 
-7. **Add repository metadata:** description, topics such as `local-ai`, `llama-cpp`, `rag`, `gguf`, `lora`, `python`, and a link to the docs.
+7. **Add repository metadata:** a description such as "LiMu Helios 2.1 - local AI assistant with a from-scratch PyTorch Transformer (helios_lm), RAG, memory and optional llama.cpp models", topics such as `local-ai`, `llm`, `from-scratch`, `transformer`, `pytorch`, `bpe-tokenizer`, `rag`, `llama-cpp`, `gguf`, `python`, and a link to the docs.
 8. **Protect `main`:** require the CI workflow to pass before merge, disallow force pushes, and enable private vulnerability reporting under Security settings.
 9. **Optional:** add CI/status badges to `README.md` once the first workflow run succeeds on GitHub.
 
@@ -65,7 +65,7 @@ This repository folder is ready to become its own GitHub repository. Do not incl
 
 ## Suggested GitHub topics
 
-`local-ai`, `llm`, `llama-cpp`, `gguf`, `rag`, `retrieval-augmented-generation`, `sqlite`, `fts5`, `fastembed`, `lora`, `qlora`, `windows`, `offline-ai`, `python`
+`local-ai`, `llm`, `from-scratch`, `transformer`, `pytorch`, `bpe-tokenizer`, `language-model`, `llama-cpp`, `gguf`, `rag`, `retrieval-augmented-generation`, `sqlite`, `fts5`, `fastembed`, `lora`, `qlora`, `windows`, `offline-ai`, `python`
 
 ## Future automation ideas (not implemented)
 

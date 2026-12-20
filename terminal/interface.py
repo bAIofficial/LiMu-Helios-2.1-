@@ -46,13 +46,16 @@ class TerminalInterface:
         self._out("SYSTEM STATUS: INITIALIZING")
         profile = get_profile(config.profile)
         self._out(f"PROFILE: {profile.name.upper()} - {profile.summary}")
-        self._out("INFERENCE ENGINE: CHECKING")
         cpu_ready = runtime_available(config.runtime_dir, "cpu")
         cuda_ready = runtime_available(config.runtime_dir, "cuda")
-        self._out(
-            f"  llama.cpp {config.server.llama_version}: CPU runtime {'found' if cpu_ready else 'missing'}; "
-            f"CUDA runtime {'found' if cuda_ready else 'missing'}"
-        )
+        if config.helios.runtime == "helios":
+            self._out("INFERENCE ENGINE: NATIVE HELIOS (PyTorch, trained from scratch)")
+        else:
+            self._out("INFERENCE ENGINE: CHECKING")
+            self._out(
+                f"  llama.cpp {config.server.llama_version}: CPU runtime {'found' if cpu_ready else 'missing'}; "
+                f"CUDA runtime {'found' if cuda_ready else 'missing'}"
+            )
         self._out("GPU: DETECTING")
         hardware = engine.hardware
         if hardware.gpus:
@@ -137,11 +140,16 @@ class TerminalInterface:
             self._out("MODEL: NOT LOADED")
             if engine.model_error:
                 self._out(f"  Reason: {engine.model_error}", style="yellow")
-            active = engine.models.active_model_id()
-            self._out(f"  Install a model with: python scripts/download_model.py --model-id {active}")
-            if not cpu_ready and not cuda_ready:
-                self._out("  Runtime binaries are also missing: python scripts/setup_runtime.py")
-            self._out("  You can still use /help, /model info, /knowledge import, /settings and other commands.")
+            if config.helios.runtime == "helios":
+                self._out(
+                    f"  Native Helios checkpoint: {config.helios.checkpoint} (edit helios.checkpoint in config/config.yaml)."
+                )
+            else:
+                active = engine.models.active_model_id()
+                self._out(f"  Install a model with: python scripts/download_model.py --model-id {active}")
+                if not cpu_ready and not cuda_ready:
+                    self._out("  Runtime binaries are also missing: python scripts/setup_runtime.py")
+            self._out("  You can still use /help, /knowledge import, /settings and other commands.")
         self._out("")
         if engine.model_loaded:
             self._out("SYSTEM STATUS: READY", style="bold green")
@@ -212,9 +220,12 @@ class TerminalInterface:
         if not self.engine.model_loaded:
             message = self.engine.model_error or "No language model is loaded."
             self._out(f"Cannot write code yet: {message}")
-            self._out(
-                "Use /model list to see models, then install one with scripts/download_model.py and /model switch <id>."
-            )
+            if self.engine.config.helios.runtime == "helios":
+                self._out("Check that helios.checkpoint points to a trained checkpoint in config/config.yaml.")
+            else:
+                self._out(
+                    "Use /model list to see models, then install one with scripts/download_model.py and /model switch <id>."
+                )
             return
         self._out("")
         try:
@@ -236,9 +247,12 @@ class TerminalInterface:
         if not self.engine.model_loaded:
             message = self.engine.model_error or "No language model is loaded."
             self._out(f"Cannot answer yet: {message}")
-            self._out(
-                "Use /model list to see models, then install one with scripts/download_model.py and /model switch <id>."
-            )
+            if self.engine.config.helios.runtime == "helios":
+                self._out("Check that helios.checkpoint points to a trained checkpoint in config/config.yaml.")
+            else:
+                self._out(
+                    "Use /model list to see models, then install one with scripts/download_model.py and /model switch <id>."
+                )
             return
         self._out("")
         try:

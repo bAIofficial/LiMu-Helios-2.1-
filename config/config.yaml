@@ -47,9 +47,9 @@ generation:
   seed: -1
 
 # Native from-scratch Helios model (helios_lm package).
-# runtime: llama = GGUF models via llama.cpp (default); helios = trained PyTorch checkpoint.
+# runtime: helios = trained PyTorch checkpoint (default); llama = Qwen GGUF models via llama.cpp.
 helios:
-  runtime: llama
+  runtime: helios
   checkpoint: models/helios/runs/prototype/checkpoints/step-015000
   tokenizer: models/helios/tokenizer.json
   device: auto

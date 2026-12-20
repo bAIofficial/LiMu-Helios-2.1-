@@ -19,17 +19,22 @@ LiMu Helios 2.1 separates inference, knowledge, memory, training, monitoring and
                             |        |        |
           +-----------------+        |        +-------------------+
           v                          v                            v
-+-------------------+     +--------------------+       +---------------------+
-|  Inference        |     |  Knowledge / RAG   |       |  Local memory       |
-|  llama-server.exe |<--->|  retriever.py      |       |  core/memory.py     |
-|  core/inference   |     |  vector_store.py   |       |  data/helios.db     |
-|  core/model_mgr   |     |  embeddings.py     |       +---------------------+
-|  core/hardware    |     |  data/knowledge.db |
-+-------------------+     +--------------------+       +---------------------+
-          ^                          ^
-          |                          |
-  runtime/llama/{cpu,cuda}     datasets/ + imported files/URLs
++-----------------------------+  +--------------------+   +---------------------+
+| Inference (default)         |  |  Knowledge / RAG   |   |  Local memory       |
+| core/helios_backend.py      |  |  retriever.py      |   |  core/memory.py     |
+| helios_lm/ (PyTorch,        |  |  vector_store.py   |   |  data/helios.db     |
+| trained from scratch)       |  |  embeddings.py     |   +---------------------+
+| checkpoint: models/helios/  |  |  data/knowledge.db |
++-----------------------------+  +--------------------+   +---------------------+
+| Inference (optional, llama) |            ^
+| llama-server.exe on         |            |
+| 127.0.0.1 (Qwen GGUF)       |   datasets/ + imported files/URLs
+| core/inference.py,          |
+| core/model_manager.py       |
+| runtime/llama/{cpu,cuda}    |
++-----------------------------+
 
+  Separate trainer: helios_lm/  (data -> tokenizer -> train -> evaluate -> checkpoints)
   Separate pipeline: training/  (clean -> split -> tokenize -> LoRA/QLoRA -> evaluate)
   Separate observers: monitoring/ (psutil + nvidia-smi snapshots), scripts/, terminal/
 ```
@@ -41,7 +46,8 @@ LiMu Helios 2.1 separates inference, knowledge, memory, training, monitoring and
 | Configuration | `core/configuration.py` | Dataclasses for model, server, generation, embedding, retrieval, memory, internet, UI and logging settings; YAML + optional `.env`/environment overrides; directory bootstrap |
 | Hardware | `core/hardware.py` | CPU/RAM/NVIDIA detection, runtime discovery, thread selection, memory planning and GPU-layer sizing |
 | Model management | `core/model_manager.py`, `core/download.py`, `models/registry.json` | Registry, size/SHA-256 verification, resumable downloads, active model state and per-model plans |
-| Inference | `core/inference.py` | Loopback llama.cpp server subprocess, health checks, SSE streaming, usage metrics, server-log parsing, clean unload |
+| Native inference | `core/helios_backend.py`, `helios_lm/*` | Loads a Helios from-scratch PyTorch checkpoint, fits prompts to its context, streams tokens with real metrics. Default runtime (`helios.runtime: helios`) |
+| Optional inference | `core/inference.py` | Loopback llama.cpp server subprocess for Qwen GGUF models: health checks, SSE streaming, usage metrics, server-log parsing, clean unload |
 | Engine | `core/engine.py` | Orchestration: prepare a turn (memory + retrieval + prompt), stream tokens, save the turn, expose diagnostics, export, backup and model switching |
 | Memory | `core/memory.py` | SQLite sessions, messages, sources, preferences, search, export/import and consistent backups |
 | Knowledge | `knowledge/*` | Loading, cleaning, chunking, embedding, storage, BM25 + semantic hybrid ranking, citation extraction, imports and optional recent updates |
@@ -56,9 +62,9 @@ LiMu Helios 2.1 separates inference, knowledge, memory, training, monitoring and
 
 1. `main.py` loads configuration (`config/config.yaml`, `.env`, environment overrides).
 2. `HeliosEngine` opens the SQLite knowledge and memory databases and detects hardware.
-3. `TerminalInterface.startup()` prints the banner and real checks for runtime binaries, GPU/CPU/RAM, knowledge database, memory and embeddings.
-4. `ModelManager.plan_for()` estimates RAM/VRAM and chooses CUDA or CPU. `load_model()` starts `llama-server.exe` on `127.0.0.1` with a free port, waits for health, and parses the server log for offloaded layers and CUDA buffer size.
-5. If CUDA startup fails or CUDA is unavailable, the engine falls back to CPU when allowed and surfaces a clear warning.
+3. `TerminalInterface.startup()` prints the banner and real checks for the active inference engine, GPU/CPU/RAM, knowledge database, memory and embeddings.
+4. With the default `helios.runtime: helios`, `load_model()` creates `HeliosBackend` and loads `helios.checkpoint` with PyTorch on the configured device.
+5. With `helios.runtime: llama`, `ModelManager.plan_for()` estimates RAM/VRAM and chooses CUDA or CPU, then starts `llama-server.exe` on `127.0.0.1` with a free port, waits for health, and parses the server log. If CUDA startup fails, the engine falls back to CPU when allowed and surfaces a clear warning.
 
 ### 2. Grounded chat turn
 
@@ -91,8 +97,9 @@ LiMu Helios 2.1 separates inference, knowledge, memory, training, monitoring and
 | Path | Content | Git |
 |---|---|---|
 | `config/config.yaml` | Effective defaults; local overrides can go in `config/user.yaml` or `.env` | Tracked |
-| `models/registry.json` | Model registry | Tracked |
-| `models/*.gguf` | Downloaded weights | Ignored |
+| `models/registry.json` | Qwen GGUF model registry (optional runtime) | Tracked |
+| `models/helios/` | Helios tokenizer, checkpoints, evaluation reports | Ignored |
+| `models/*.gguf` | Downloaded Qwen weights (optional) | Ignored |
 | `models/finetuned/` | Training outputs | Ignored |
 | `runtime/llama/cpu`, `runtime/llama/cuda` | llama.cpp binaries | Ignored |
 | `data/knowledge.db` | Documents, chunks, embeddings, FTS5 index, ingestion log | Ignored |
@@ -106,6 +113,7 @@ LiMu Helios 2.1 separates inference, knowledge, memory, training, monitoring and
 
 ## Key design decisions
 
+- **Own model by default.** `helios_lm` is a small PyTorch Transformer with its own tokenizer and no pretrained weights. It is the default runtime because the application is about an independent local model; the larger Qwen GGUF path stays available through llama.cpp for users who need stronger chat quality.
 - **llama.cpp server binary, not `llama-cpp-python`.** Official `llama-server.exe` builds ship CUDA and CPU variants for Windows and Linux; Python 3.13 Windows lacks reliable CUDA wheels for the Python binding. Running a supervised subprocess also isolates native crashes and makes unload deterministic.
 - **Loopback-only HTTP.** The server binds `127.0.0.1` on a free port, is started per load and terminated on unload/exit. No service is exposed to the network.
 - **SQLite + NumPy + FTS5, not FAISS/Chroma.** For typical local knowledge sizes, exact cosine similarity over a NumPy matrix is fast, deterministic and adds no heavy dependency. FTS5 BM25 supplies keyword matching; a `LIKE` fallback exists if FTS5 is unavailable.

@@ -182,18 +182,17 @@ What is needed to continue: a CUDA PyTorch build, a GPU with at least 24 GB VRAM
 ## Integration with the existing application
 
 - `core/helios_backend.py` loads a Helios checkpoint and exposes the same streaming backend interface as llama.cpp. It formats chat messages with Helios's `<|user|>` / `<|assistant|>` tokens and streams decoded text with real token counts and speed.
-- `core/engine.py` uses this backend when `helios.runtime: helios` (or `HELIOS_RUNTIME=helios`). The default `config.yaml` still has `runtime: llama` with the Qwen models, because the trained prototype is a 1.7M-parameter model that cannot replace a general chat model. Removing Qwen as the default is therefore **not done**; it is delayed until a Helios model with acceptable quality is trained.
+- `core/engine.py` uses this backend when `helios.runtime: helios` (or `HELIOS_RUNTIME=helios`). The default `config.yaml` now uses `runtime: helios`, so `run.bat` / `python main.py` loads the trained prototype. The Qwen GGUF models through llama.cpp are still available: set `HELIOS_RUNTIME=llama` or `helios.runtime: llama`. The prototype has only 1.7M parameters, so its answers are low quality.
 - Terminal start-up, `/info`, the menu and profiles show the native backend when it is active. The menu, commands, installer and existing training/LoRA code were not rebuilt. The memory-plan and model-list commands still describe the llama.cpp registry.
-- The prototype has a 128-token context, so the large chat system prompt is truncated to fit; chat answers from the prototype are short and low quality. This is a model limitation, not a display bug.
+- The prototype has a 128-token context. When the full chat prompt (system prompt and history) is too long, the backend drops it and sends only the last user message in the `<|user|> ... <|assistant|>` format. It keeps about half of the context for the reply. Chat answers from the prototype are short and low quality. This is a model limitation, not a display bug.
 
 To use the trained prototype in the terminal:
 
 ```bat
-set HELIOS_RUNTIME=helios
 run.bat
 ```
 
-or set `helios.runtime: helios` in `config/config.yaml` and point `helios.checkpoint` at a trained checkpoint.
+The default `config.yaml` already has `helios.runtime: helios` and `helios.checkpoint: models/helios/runs/prototype/checkpoints/step-015000`. To use Qwen GGUF models instead, set `HELIOS_RUNTIME=llama` or `helios.runtime: llama`.
 
 ## Reading the checkpoints
 
@@ -241,6 +240,6 @@ Training needs the packages in `requirements-training.txt` (PyTorch, NumPy, psut
 - **Data:** only WikiText-2 (4.24M tokens) was used. FineWeb, Common Crawl, Fandom, Wikipedia XML dumps and larger instruction datasets are not collected yet. The current English filter is heuristic.
 - **Quality:** the prototype is far from usable as an assistant: it produces locally fluent but incoherent text. Real generation evaluation scores (grammar, instruction following, reasoning) are not claimed; only held-out loss/perplexity/accuracy and raw sample statistics are measured.
 - **SFT:** ran on 7 examples and overfits; a real-sized licensed instruction dataset and longer training are needed.
-- **Default model:** the terminal still defaults to the Qwen GGUF models through llama.cpp. The native runtime is selectable.
+- **Default model:** the terminal defaults to the native Helios prototype. Qwen GGUF models remain available through llama.cpp with `HELIOS_RUNTIME=llama`.
 - **Hardware:** this machine has no CUDA PyTorch build; the prototype was trained on CPU. GPU training code paths (mixed precision, gradient checkpointing) exist and are written for PyTorch AMP but were not executed on a GPU here.
 - **Free computing:** Colab/Kaggle compatibility is therefore untested; the scripts are plain PyTorch and can be run in a notebook or `!python -m helios_lm.train ...` cell on those services.

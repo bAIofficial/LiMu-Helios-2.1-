@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Run `python scripts/verify_installation.py --require-model --check-embeddings` first; it checks most failure points and prints what is missing. Logs are in `data/logs/helios.log` and `data/logs/llama-server.log`.
+Run `python scripts/verify_installation.py --require-model --check-embeddings` first; it checks most failure points and prints what is missing. With the default native Helios runtime it checks PyTorch, the Helios checkpoint and the tokenizer; with `helios.runtime: llama` it checks the llama.cpp binaries and Qwen model. Logs are in `data/logs/helios.log` (and `data/logs/llama-server.log` for Qwen).
 
 ## Installation and Python
 
@@ -27,7 +27,25 @@ Run `python scripts/setup_runtime.py`. Check `runtime/llama/cpu/llama-server.exe
 **`llama.cpp CUDA runtime` missing but GPU exists**
 `setup_runtime.py` downloads CUDA assets when it detects an NVIDIA GPU. Check `nvidia-smi` works. If the CUDA assets fail to extract or start, Helios falls back to CPU (watch for the warning in the startup output and logs).
 
-## Model loading
+## Native Helios runtime (default)
+
+The default `config/config.yaml` uses `helios.runtime: helios`, so the app loads the trained native Helios checkpoint, not Qwen.
+
+**`Helios checkpoint not found: ...`**
+The checkpoint is a local artifact and is not in the repository. Train the prototype (see [HELIOS_FROM_SCRATCH.md](HELIOS_FROM_SCRATCH.md)) or copy `models/helios/` from a trained run. Check that `helios.checkpoint` in `config/config.yaml` points to the checkpoint folder (default `models/helios/runs/prototype/checkpoints/step-015000`).
+
+**`The native Helios runtime needs PyTorch`**
+Install the training dependencies once: `.venv\Scripts\python.exe -m pip install -r requirements-training.txt`.
+
+**Helios answers are nonsense or stop early**
+The prototype has 1,721,664 parameters and a 128-token context. Its text is locally fluent but incoherent; this is a model limit, not a bug. When the system prompt and history do not fit, the backend sends only the last user message and keeps about half of the context for the reply. To get useful chat answers, use the optional Qwen runtime: `set HELIOS_RUNTIME=llama` and install a Qwen GGUF model.
+
+**`/model list` or `/model switch` does not change the active model**
+Those commands control the Qwen GGUF registry, which is used only when `helios.runtime: llama`. With the native runtime, change `helios.checkpoint` and restart.
+
+## Qwen GGUF model loading (llama.cpp runtime)
+
+Use these only when `helios.runtime` is `llama` (or `HELIOS_RUNTIME=llama`).
 
 **`Model file not found` / `MODEL: NOT LOADED`**
 Download it:

@@ -54,6 +54,9 @@ def make_test_config(
     config.server.startup_timeout_seconds = 180 if real_model_assets else 5
     config.server.generation_timeout_seconds = 180 if real_model_assets else 30
     config.developer_mode = False
+    # The existing engine/terminal tests exercise the Qwen GGUF llama.cpp path.
+    # The native Helios runtime has its own tests in test_helios_lm.py.
+    config.helios.runtime = "llama"
     config.ui.color = False
     config.ui.stream = True
     config.internet.enabled = False

@@ -40,6 +40,28 @@ def format_chat_messages(messages: list[dict[str, str]]) -> str:
     return prompt
 
 
+def fit_chat_prompt(tokenizer: Any, messages: list[dict[str, str]], budget: int) -> list[int]:
+    """Encode chat messages so they fit in ``budget`` tokens.
+
+    When the full prompt (system prompt and history) is too long for a small
+    model, keep only the last user message in the Helios User/Assistant format
+    and cut it to fit. The system prompt is dropped in that case.
+    """
+    full = tokenizer.encode(format_chat_messages(messages))
+    if len(full) <= budget:
+        return full or [tokenizer.eos_id]
+    if budget < 2:
+        return [tokenizer.eos_id]
+    user_text = ""
+    for message in reversed(messages):
+        if str(message.get("role", "")) == "user":
+            user_text = str(message.get("content", "")).strip()
+            if user_text:
+                break
+    user_ids = tokenizer.encode(user_text)
+    return [tokenizer.user_id, *user_ids[: budget - 2], tokenizer.assistant_id]
+
+
 def _resolve_device(requested: str) -> Any:
     from helios_lm.train import resolve_device
 
@@ -145,13 +167,12 @@ class HeliosBackend:
 
         model = self._model
         tokenizer = self._tokenizer
-        prompt = format_chat_messages(messages)
-        prompt_ids = tokenizer.encode(prompt)
-        if not prompt_ids:
-            prompt_ids = [tokenizer.eos_id]
         context = int(model.config.max_seq_len)
-        prompt_ids = prompt_ids[-(context - 1) :]
         max_tokens = int(params.get("max_tokens", 256))
+        # Keep room for the reply. The prototype has a 128-token context, so the
+        # full chat prompt would leave room for only one token without this.
+        reserve = max(16, min(64, context // 2)) if context >= 32 else max(1, context // 2)
+        prompt_ids = fit_chat_prompt(tokenizer, messages, budget=max(1, context - reserve))
         max_new = max(1, min(max_tokens, self.max_new_tokens, context - len(prompt_ids)))
         seed_value = int(params.get("seed", -1))
         seed = None if seed_value < 0 else seed_value

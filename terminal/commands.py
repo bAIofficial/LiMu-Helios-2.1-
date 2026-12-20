@@ -258,7 +258,12 @@ class CommandDispatcher:
                 self._out(f"Backend         : CPU llama.cpp on 127.0.0.1:{info.port}")
         elif engine.model_error:
             self._warn(engine.model_error)
-        self._out(f"Context length  : {engine.config.model.context_length} tokens")
+        context_tokens = (
+            engine.backend.info().context_length
+            if engine.model_loaded and engine.backend is not None
+            else engine.config.model.context_length
+        )
+        self._out(f"Context length  : {context_tokens} tokens")
         hardware = engine.hardware
         gpu_text = (
             "; ".join(

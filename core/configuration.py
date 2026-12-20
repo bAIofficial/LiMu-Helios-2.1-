@@ -50,8 +50,8 @@ class GenerationConfig:
 
 @dataclass
 class HeliosRuntimeConfig:
-    # "llama" = GGUF models via llama.cpp; "helios" = trained from-scratch Helios checkpoint via PyTorch.
-    runtime: str = "llama"
+    # "helios" = trained from-scratch Helios checkpoint via PyTorch; "llama" = Qwen GGUF models via llama.cpp.
+    runtime: str = "helios"
     checkpoint: str = "models/helios/runs/prototype/checkpoints/step-015000"
     tokenizer: str = "models/helios/tokenizer.json"
     device: str = "auto"
@@ -368,7 +368,7 @@ def load_config(
         else data_dir / "logs" / "helios.log",
     )
 
-    runtime_name = str(os.environ.get("HELIOS_RUNTIME") or helios_raw.get("runtime", "llama")).strip().lower()
+    runtime_name = str(os.environ.get("HELIOS_RUNTIME") or helios_raw.get("runtime", "helios")).strip().lower()
     if runtime_name not in {"llama", "helios"}:
         raise ConfigError("helios.runtime must be 'llama' or 'helios'.")
     device_name = str(helios_raw.get("device", "auto")).strip().lower()

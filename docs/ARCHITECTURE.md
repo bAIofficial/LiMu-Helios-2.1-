@@ -11,10 +11,10 @@ This document goes deeper than [ARCHITECTURE.md](../ARCHITECTURE.md): module con
 1. Reads `.env` (if present) without overriding already-set environment variables.
 2. Loads `config/config.yaml` or `HELIOS_CONFIG`.
 3. Resolves relative paths against the project root.
-4. Applies environment overrides: `HELIOS_DATA_DIR`, `HELIOS_MODELS_DIR`, `HELIOS_RUNTIME_DIR`, `HELIOS_PORT`, `HELIOS_THREADS`, `HELIOS_INTERNET_ENABLED`, `HELIOS_LOG_LEVEL`.
+4. Applies environment overrides: `HELIOS_DATA_DIR`, `HELIOS_MODELS_DIR`, `HELIOS_RUNTIME_DIR`, `HELIOS_RUNTIME`, `HELIOS_PORT`, `HELIOS_THREADS`, `HELIOS_INTERNET_ENABLED`, `HELIOS_LOG_LEVEL`.
 5. Validates ranges, model ids and logging levels; raises `ConfigError` with a readable message.
 
-Settings are frozen dataclasses grouped by subsystem: `ModelConfig`, `ServerConfig`, `GenerationConfig`, `EmbeddingConfig`, `RetrievalConfig`, `MemoryConfig`, `InternetConfig`, `UIConfig`, `LoggingConfig`, wrapped in `AppConfig`. `ensure_directories()` creates writable directories under the data root.
+Settings are dataclasses grouped by subsystem: `ModelConfig`, `HeliosRuntimeConfig`, `ServerConfig`, `GenerationConfig`, `EmbeddingConfig`, `RetrievalConfig`, `MemoryConfig`, `InternetConfig`, `UIConfig`, `LoggingConfig`, wrapped in `AppConfig`. `helios.runtime` defaults to `helios` (native PyTorch checkpoint); `llama` selects Qwen GGUF models through llama.cpp. `ensure_directories()` creates writable directories under the data root.
 
 ### `hardware.py`
 
@@ -48,6 +48,15 @@ Generation:
 - `unload()` terminates the process tree, waits with timeout, then kills if needed; it is idempotent and called on `/model switch`, `/exit` and interpreter exit paths.
 
 No llama.cpp runtime is shared between engine instances; tests use separate temporary data dirs and free ports.
+
+### `helios_backend.py` — `HeliosBackend`
+
+Default inference backend for `helios.runtime: helios`.
+
+- `load()` resolves the PyTorch device (`auto|cpu|cuda`), calls `helios_lm.checkpoint.load_checkpoint()` (which verifies the SHA-256 manifest) and loads the BPE tokenizer. Missing PyTorch, checkpoint or tokenizer raises `InferenceError` with a readable message.
+- `format_chat_messages()` builds `<|user|>...<|assistant|>` prompts; `fit_chat_prompt()` keeps the full prompt (system prompt, history, user) when it fits. If it does not fit a small context, it drops the system prompt and history, keeps the last user message and cuts it to fit.
+- `chat_stream(messages, params)` reserves about half of the model context for the reply (for the 128-token prototype), streams decoded UTF-8 pieces using the KV cache, stops at `<|endoftext|>`, and records real `prompt_tokens`, `completion_tokens`, time to first token and tokens per second (`token_source="helio-stream"`).
+- `info()` reports `helios_lm (PyTorch, from scratch)`, device, checkpoint path, real context length and load time; `unload()` drops the model and tokenizer.
 
 ### `engine.py` — `HeliosEngine`
 
@@ -119,7 +128,19 @@ Sources are declared in `datasets/sources.json`. `feed` sources parse RSS 2.0 an
 
 Known observed limitation: from the development network, Wikimedia returned HTTP 403 to the Python client ("Please respect our robot policy"). The failure is shown to the user and logged. The XML dump importer is the offline alternative.
 
-## 3. `training/`
+## 3. `helios_lm/` — from-scratch model
+
+- `config.py`: model presets `prototype` (1,721,664 parameters), `100m`, `300m`, `500m`, `1b` and `final` (1,677,854,720), with analytic and meta-device parameter checks.
+- `model.py`: decoder-only Transformer with RMSNorm, RoPE, grouped-query causal attention, SwiGLU, tied embeddings, KV-cache incremental generation, streaming sampling (`stream_generate`) and parameter verification helpers.
+- `tokenizer.py`: byte-level BPE tokenizer trained on the corpus, with special tokens `<|pad|>`, `<|endoftext|>`, `<|user|>`, `<|assistant|>` and chat prompt/example formatting.
+- `data.py`: resumable downloads, SHA-256 records, English filtering, cleaning, deduplication, incremental tokenization into versioned `uint16` shards and `prepare-sft` for instruction data.
+- `train.py`: AdamW, cosine schedule with warmup, gradient clipping/accumulation, optional AMP and gradient checkpointing, validation, JSONL logs, checkpoint save/resume/init-from and final summary.
+- `checkpoint.py`: weights, optimizer state, training state, config, tokenizer and SHA-256 manifest with tamper detection.
+- `evaluate.py`, `generate.py`: held-out loss/perplexity/accuracy, sample generations and a CLI for plain or chat-formatted prompts.
+
+See [HELIOS_FROM_SCRATCH.md](HELIOS_FROM_SCRATCH.md) for real measurements and limits. The separate `training/` pipeline below is LoRA fine-tuning on Hugging Face models, not from-scratch pretraining.
+
+## 4. `training/`
 
 - `clean_dataset.py`: `normalize_record()` supports `messages` (user/assistant must alternate starting with user), `instruction`/`input`/`output`, `prompt`/`response`, `user`/`assistant`. `clean_records()` drops invalid, too-short and duplicate records and returns counts plus first errors.
 - `prepare_dataset.py`: deterministic shuffle with seed, validation ratio in `[0, 1)`, writes `train.jsonl`, `validation.jsonl` and a manifest.
@@ -127,25 +148,25 @@ Known observed limitation: from the development network, Wikimedia returned HTTP
 - `finetune.py`: loads Hugging Face `AutoModelForCausalLM` (LoRA in fp32/fp16/bf16, or QLoRA with `BitsAndBytesConfig` when CUDA + bitsandbytes exist), attaches PEFT LoRA adapters, trains with `Trainer` and `TrainingArguments`, supports gradient checkpointing and resume-from-checkpoint, saves `adapter/`, `tokenizer/` and a manifest with measured metrics and package versions. `warmup_steps` is computed from `warmup_ratio` for compatibility with newer Transformers.
 - `evaluate.py`: modes `benchmark`, `retrieval`, `generation`, `adapter`. Retrieval evaluation creates a temporary database from `datasets/eval/retrieval_corpus.jsonl` using the configured embedder and scores expected-title hits. Generation evaluation uses real engine responses and keyword groups. Adapter evaluation computes token-level cross-entropy and perplexity on validation data.
 
-## 4. `terminal/`, `monitoring/`, `scripts/`
+## 5. `terminal/`, `monitoring/`, `scripts/`
 
 - `CommandDispatcher` maps slash commands to handlers, catches expected errors (`EngineError`, `ModelError`, `MemoryError`, `InferenceError`, `SourceError`, `UpdateError`, `ConfigError`, `OSError`) and prints readable messages. It never crashes the loop for user mistakes.
 - `render_response()` consumes `ChatEvent`s, streams tokens (unless `ui.stream` is false), prints a footer with completion tokens, tokens/s, elapsed time, retrieval latency and source count, and prints the numbered source list when `ui.show_sources` is true. Partial answers interrupted by Ctrl+C are not saved.
 - `monitoring/system_stats.py` takes on-demand `psutil`/`nvidia-smi` snapshots; `performance.py` keeps last-generation/retrieval records in memory for `/stats`. No polling thread runs in the background.
 - `scripts/setup_runtime.py` downloads the pinned llama.cpp release assets for the platform, verifies sizes, extracts safely (zip-slip guarded) and installs CPU/CUDA variants. `scripts/verify_installation.py` runs deterministic checks. `scripts/smoke_test.py` runs a real inference check.
 
-## 5. Error handling and invariants
+## 6. Error handling and invariants
 
-- Missing model/runtime: the terminal starts in "READY WITHOUT MODEL" mode and explains exactly what to install; commands that do not need a model still work.
+- Missing model/checkpoint/runtime: the terminal starts in "READY WITHOUT MODEL" mode and explains exactly what to install or configure (`helios.checkpoint` for native Helios, `scripts/download_model.py` for Qwen); commands that do not need a model still work.
 - Retrieval failure during chat degrades gracefully to model-only answers and tells the user.
 - Memory disabled: no database writes; chat works with in-process history.
 - No silent exception swallowing in user-facing paths; background failures are logged and reflected in status.
 - Tests use temporary data directories, fake backends/embeddings for unit tests, and real assets only when `HELIOS_RUN_INTEGRATION=1`.
 - No claim of training, benchmark or evaluation is generated without a real run; reports are timestamped JSON files produced by the run itself.
 
-## 6. Extension guidelines
+## 7. Extension guidelines
 
-- Keep model management separate from knowledge: new inference engines should implement the same load/chat_stream/unload/health contract as `LlamaServerBackend`.
+- Keep model management separate from knowledge: new inference engines should implement the same load/chat_stream/unload/info contract as `HeliosBackend` and `LlamaServerBackend`.
 - Add dataset loaders in `knowledge/document_loader.py` and register suffixes in `TEXT_SUFFIXES`.
 - Add update source types in `knowledge/recent.py` plus validation in `SourceManager`.
 - New training parameters belong in `training/training_config.yaml` and the `load_training_config` validation table; update docs and manifests.

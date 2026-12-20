@@ -11,7 +11,7 @@ All notable changes to LiMu Helios are documented here. The project follows sema
 - **Dataset pipeline** (`helios_lm/data.py`): resumable download, SHA-256 records, English filtering, cleaning, deduplication, quality filters, incremental tokenization into versioned `uint16` shards, instruction-data preparation (`prepare-sft`). Real run: WikiText-2 raw, 44,836 documents read, 17,480 accepted, 4,238,399 tokens.
 - **Training engine** (`helios_lm/train.py`): AdamW, cosine schedule with warmup, gradient clipping and accumulation, optional AMP and gradient checkpointing, validation and perplexity, JSONL logs, checkpoint save/resume/init-from, final summary.
 - **Checkpoints and evaluation** (`helios_lm/checkpoint.py`, `evaluate.py`, `generate.py`): SHA-256 manifests, tamper detection, held-out loss/perplexity/accuracy and sample generations.
-- **Native runtime integration**: `core/helios_backend.py` and `helios.runtime` config select a native Helios checkpoint in the existing terminal without changing the menu. Default remains `llama` (Qwen) until a trained Helios model reaches usable quality.
+- **Native runtime integration**: `core/helios_backend.py` and `helios.runtime` config select a native Helios checkpoint in the existing terminal without changing the menu. The default is now `helios` (the trained 1.72M prototype); set `HELIOS_RUNTIME=llama` or `helios.runtime: llama` to use Qwen GGUF models through llama.cpp. The backend fits long chat prompts into small contexts (the prototype has 128 tokens) and keeps room for the reply.
 - **Real trained prototype**: 15,000 steps, 30,720,000 tokens, final train loss 3.1665, validation loss 3.5256 (perplexity 33.97), 1,607 s on CPU; held-out test perplexity 27.36. Training was resumed from `step-005000` and continued to step 15,000. SFT: 40 steps on 7 sample examples from step 5,000 (overfits; not useful quality).
 - `tests/test_helios_lm.py` (8 tests) and `docs/HELIOS_FROM_SCRATCH.md`.
 
@@ -19,7 +19,7 @@ All notable changes to LiMu Helios are documented here. The project follows sema
 
 - The 1.5B-2B presets are implemented but not trained; no GPU with enough memory and no multi-billion-token corpus were available.
 - FineWeb, Common Crawl, Fandom and Wikipedia XML dump collectors; only WikiText-2 was collected.
-- Qwen is not removed as the default model.
+- Qwen is no longer the default runtime (the native Helios prototype is), but the Qwen GGUF path and its tests are kept as an optional runtime.
 
 ## [2.1.0] — 2026-12-19
 

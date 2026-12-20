@@ -83,54 +83,103 @@ def main(argv: list[str] | None = None) -> int:
         fail(f"Hardware detection failed: {exc}")
         hardware = None
 
-    if not args.skip_runtime:
-        from core.hardware import server_executable as _server_executable
-
-        cpu_ready = runtime_available(config.runtime_dir, "cpu")
-        cuda_ready = runtime_available(config.runtime_dir, "cuda")
-        if cpu_ready:
-            ok(f"llama.cpp CPU runtime: {_server_executable(config.runtime_dir, 'cpu')}")
-        else:
-            fail("llama.cpp CPU runtime is missing. Run: python scripts/setup_runtime.py")
-        if cuda_ready:
-            ok(f"llama.cpp CUDA runtime: {_server_executable(config.runtime_dir, 'cuda')}")
-        elif hardware and hardware.gpus:
-            warn("CUDA runtime is missing; the NVIDIA GPU will not be used. Run: python scripts/setup_runtime.py")
-        else:
-            ok("CUDA runtime not installed (not needed without an NVIDIA GPU)")
-    else:
-        print("[SKIP] Runtime binary check skipped")
-
-    try:
-        from core.model_manager import ModelManager
-
-        manager = ModelManager(config, hardware)
-        active = manager.active_model_id()
-        status = next(item for item in manager.list_status() if item["id"] == active)
-        if status["installed"]:
-            ok(f"Active model installed: {active} ({status['size_bytes'] / (1024**3):.2f} GB)")
-            if not args.skip_model:
-                plan = manager.plan_for(manager.get_entry(active))
-                for message in plan.warnings:
-                    warn(message)
-                if plan.fits:
-                    ok(
-                        f"Model memory plan: backend={plan.backend}, GPU layers={plan.gpu_layers}/{plan.total_layers}, "
-                        f"estimated RAM {plan.required_ram_mb:.0f} MB, VRAM {plan.required_vram_mb:.0f} MB"
-                    )
-                else:
-                    fail("Model memory plan does not fit. " + " ".join(plan.warnings))
-        else:
-            message = (
-                f"Model '{active}' is not installed yet. Run: python scripts/download_model.py --model-id {active}"
+    helios_runtime = config.helios.runtime == "helios"
+    if helios_runtime:
+        try:
+            importlib.import_module("torch")
+            ok("PyTorch is installed for the native Helios runtime")
+        except Exception as exc:
+            fail(
+                f"PyTorch is needed for the native Helios runtime: {exc}. Run: pip install -r requirements-training.txt"
             )
-            if args.require_model:
-                fail(message)
+
+    if not args.skip_runtime:
+        if helios_runtime:
+            from helios_lm.checkpoint import verify_checkpoint
+
+            checkpoint_dir = Path(config.helios.checkpoint)
+            if not checkpoint_dir.is_absolute():
+                checkpoint_dir = config.root / checkpoint_dir
+            tokenizer_path = Path(config.helios.tokenizer)
+            if not tokenizer_path.is_absolute():
+                tokenizer_path = config.root / tokenizer_path
+            if not checkpoint_dir.is_dir():
+                message = (
+                    f"Native Helios checkpoint not found: {checkpoint_dir}. "
+                    "Train one with python -m helios_lm.train or set helios.checkpoint in config/config.yaml."
+                )
+                if args.require_model:
+                    fail(message)
+                else:
+                    warn(message)
             else:
-                warn(message)
-    except Exception as exc:
-        fail(f"Model registry check failed: {exc}")
+                try:
+                    verification = verify_checkpoint(checkpoint_dir)
+                    if verification["valid"]:
+                        ok(
+                            f"Native Helios checkpoint: {checkpoint_dir} "
+                            f"({verification['actual_parameters']:,} parameters, manifest valid)"
+                        )
+                    else:
+                        fail("Helios checkpoint integrity check failed: " + "; ".join(verification["problems"]))
+                except Exception as exc:
+                    fail(f"Helios checkpoint check failed: {exc}")
+            if tokenizer_path.is_file():
+                ok(f"Helios tokenizer: {tokenizer_path}")
+            else:
+                fail(f"Helios tokenizer not found: {tokenizer_path}")
+        else:
+            from core.hardware import server_executable as _server_executable
+
+            cpu_ready = runtime_available(config.runtime_dir, "cpu")
+            cuda_ready = runtime_available(config.runtime_dir, "cuda")
+            if cpu_ready:
+                ok(f"llama.cpp CPU runtime: {_server_executable(config.runtime_dir, 'cpu')}")
+            else:
+                fail("llama.cpp CPU runtime is missing. Run: python scripts/setup_runtime.py")
+            if cuda_ready:
+                ok(f"llama.cpp CUDA runtime: {_server_executable(config.runtime_dir, 'cuda')}")
+            elif hardware and hardware.gpus:
+                warn("CUDA runtime is missing; the NVIDIA GPU will not be used. Run: python scripts/setup_runtime.py")
+            else:
+                ok("CUDA runtime not installed (not needed without an NVIDIA GPU)")
+    else:
+        print("[SKIP] Runtime check skipped")
+
+    if helios_runtime:
+        print("[INFO] Qwen GGUF model registry check skipped: the native Helios runtime is active.")
         manager = None
+    else:
+        try:
+            from core.model_manager import ModelManager
+
+            manager = ModelManager(config, hardware)
+            active = manager.active_model_id()
+            status = next(item for item in manager.list_status() if item["id"] == active)
+            if status["installed"]:
+                ok(f"Active model installed: {active} ({status['size_bytes'] / (1024**3):.2f} GB)")
+                if not args.skip_model:
+                    plan = manager.plan_for(manager.get_entry(active))
+                    for message in plan.warnings:
+                        warn(message)
+                    if plan.fits:
+                        ok(
+                            f"Model memory plan: backend={plan.backend}, GPU layers={plan.gpu_layers}/{plan.total_layers}, "
+                            f"estimated RAM {plan.required_ram_mb:.0f} MB, VRAM {plan.required_vram_mb:.0f} MB"
+                        )
+                    else:
+                        fail("Model memory plan does not fit. " + " ".join(plan.warnings))
+            else:
+                message = (
+                    f"Model '{active}' is not installed yet. Run: python scripts/download_model.py --model-id {active}"
+                )
+                if args.require_model:
+                    fail(message)
+                else:
+                    warn(message)
+        except Exception as exc:
+            fail(f"Model registry check failed: {exc}")
+            manager = None
 
     try:
         from core.memory import MemoryStore
