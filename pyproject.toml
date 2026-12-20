@@ -47,7 +47,7 @@ training = [
 helios = "terminal.interface:run_cli"
 
 [tool.setuptools.packages.find]
-include = ["core*", "knowledge*", "training*", "terminal*", "monitoring*"]
+include = ["core*", "knowledge*", "training*", "terminal*", "monitoring*", "helios_lm*"]
 
 [tool.setuptools]
 py-modules = ["main"]
@@ -71,7 +71,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["core", "knowledge", "training", "terminal", "monitoring", "scripts", "tests"]
+known-first-party = ["core", "knowledge", "training", "terminal", "monitoring", "helios_lm", "scripts", "tests"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -79,7 +79,7 @@ indent-style = "space"
 
 [tool.mypy]
 python_version = "3.11"
-files = ["core", "knowledge", "training", "terminal", "monitoring", "scripts", "main.py"]
+files = ["core", "knowledge", "training", "terminal", "monitoring", "helios_lm", "scripts", "main.py"]
 exclude = ["^tests/", "^datasets/", "^runtime/", "^data/", "^models/", "^BUFFER/"]
 ignore_missing_imports = true
 check_untyped_defs = true

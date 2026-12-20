@@ -105,7 +105,7 @@ class HeliosEngine:
 
         self.performance = PerformanceTracker()
         self.developer_mode = self.config.developer_mode
-        self.backend: LlamaServerBackend | None = None
+        self.backend: Any = None
         self.current_model_id: str | None = None
         self.current_plan: MemoryPlan | None = None
         self.model_error: str | None = None
@@ -163,6 +163,34 @@ class HeliosEngine:
         backend.load()
         return backend
 
+    def _load_helios_model(self) -> bool:
+        """Load the native from-scratch Helios checkpoint through the PyTorch backend."""
+        from core.helios_backend import HeliosBackend
+
+        if self.backend is not None:
+            self.backend.unload()
+            self.backend = None
+        try:
+            backend = HeliosBackend(
+                checkpoint=self.config.helios.checkpoint,
+                tokenizer=self.config.helios.tokenizer,
+                device=self.config.helios.device,
+                max_new_tokens=self.config.generation.max_tokens,
+            )
+            backend.load()
+        except InferenceError as exc:
+            self.model_error = self._first_line(str(exc))
+            self.current_model_id = None
+            self.current_plan = None
+            return False
+        self.backend = backend
+        self.current_model_id = "helios-from-scratch"
+        self.current_plan = None
+        self.load_warnings = []
+        self.performance.record_model_load(backend.info().load_seconds or 0.0)
+        log.info("Native Helios model loaded: %s", self.config.helios.checkpoint)
+        return True
+
     def load_model(self, model_id: str | None = None) -> bool:
         """Load a model with resource checks and automatic CPU fallback.
 
@@ -171,6 +199,8 @@ class HeliosEngine:
         """
         self.model_error = None
         self.load_warnings = []
+        if self.config.helios.runtime == "helios":
+            return self._load_helios_model()
         target_id = model_id or self.models.active_model_id()
         try:
             entry = self.models.get_entry(target_id)

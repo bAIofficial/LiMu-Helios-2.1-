@@ -23,6 +23,21 @@ SYSTEM STATUS: READY
 Helios >
 ```
 
+## From-scratch Helios model
+
+The project now contains its own decoder-only Transformer and BPE tokenizer in `helios_lm/`, written from scratch with randomly initialized weights (no pretrained weights are loaded). See [docs/HELIOS_FROM_SCRATCH.md](docs/HELIOS_FROM_SCRATCH.md) for the full factual report.
+
+| Preset | Real parameter count | Trained |
+|---|---|---|
+| `prototype` | 1,721,664 | **Partially trained**: 15,000 pretraining steps on WikiText-2 (4.24M English tokens, 30.72M tokens seen) + 40 SFT steps on 7 sample examples |
+| `100m` | 100,685,568 | Not trained |
+| `300m` | 299,942,912 | Not trained |
+| `500m` | 492,893,440 | Not trained |
+| `1b` | 986,291,712 | Not trained |
+| `final` | 1,677,854,720 (inside 1.5B-2B) | **Not trained**: needs a >= 24 GB VRAM GPU, a multi-billion-token corpus and days-weeks of compute |
+
+Status: **PARTIALLY TRAINED**; the 1.5B-2B target is **not reached** by a trained model. The prototype produces fluent-looking but incoherent English and is not a replacement for the default model. The terminal still defaults to the Qwen GGUF runtime through llama.cpp; set `HELIOS_RUNTIME=helios` (or `helios.runtime: helios` in `config/config.yaml`) to use a native Helios checkpoint. Training data, tokenizer and checkpoints are local artifacts under `data/helios/` and `models/helios/` and are not committed to git.
+
 ## What is verified, and what is not
 
 Checks below were run on the development machine: Windows 11, Python 3.13.13, Intel Core i7 (16 logical cores), 16 GB RAM, NVIDIA GeForce RTX 4050 Laptop GPU with 6 GB VRAM, llama.cpp release `b13525`.
@@ -38,7 +53,7 @@ Checks below were run on the development machine: Windows 11, Python 3.13.13, In
 | Real generation evaluation | Verified (partial) | 3 of 14 items scored in the terminal session: keyword coverage 1.000; this is a rough keyword check, not a standard benchmark |
 | Benchmark command | Verified | Measured on this machine, see [Measured results](#measured-results-from-the-development-machine) |
 | Terminal application (`python main.py`, `run.bat`) | Verified | Startup, streaming chat, `/sources`, `/evaluate`, `/benchmark`, `/stats`, `/exit` checked in a real session |
-| Unit tests, lint, format, type checks | Verified | 95 unit tests passed; Ruff, Ruff format and mypy passed |
+| Unit tests, lint, format, type checks | Verified | 103 unit tests passed (3 integration tests skipped); Ruff, Ruff format and mypy passed |
 | Integration tests | Verified | 3 passed with `HELIOS_RUN_INTEGRATION=1` (run before the profile/code additions) |
 | Windows installer EXE | Verified (shortcuts not tested) | Built `dist/LiMu-Helios-2.1-Setup.exe`; a full install into a temp folder (extract, `.venv`, dependencies, llama.cpp runtime, model download, embeddings) exited 0, and the installed copy started. Shortcut creation was not tested (the test used `--no-shortcuts`). |
 | Main menu, Low/Efficient/Max profiles | Verified on the installed copy | Real session: menu → Code → run → `/menu` → Low (model reloaded on CUDA in 1.07 s) → Chat answered; the profile is saved for the next start. |
@@ -48,6 +63,7 @@ Checks below were run on the development machine: Windows 11, Python 3.13.13, In
 | Live Wikipedia API update | **Failed with HTTP 403 here** | Wikimedia robot policy rejected the Python client from this network; failure is reported cleanly |
 | arXiv API update | Verified | Fetched and stored 2 real recent cs.AI abstracts into a separate test data directory |
 | Wikipedia XML dump importer | Verified on a synthetic dump | One article stored, talk page skipped; no full dump was downloaded or tested |
+| Helios from-scratch model (`helios_lm`) | Partially trained (prototype only) | 1,721,664 parameters trained on CPU for 15,000 steps on 30.72M tokens of WikiText-2; val ppl 33.97, held-out test ppl 27.36; 1.678B `final` architecture verified on the meta device but **not trained** |
 | GitHub Actions on github.com | **Not run** | Workflow is written for Windows and Ubuntu, Python 3.11 and 3.13; the same local checks passed on Windows |
 | Ubuntu runtime execution | **Not verified on this machine** | Linux code paths exist, but only Windows was executed here |
 

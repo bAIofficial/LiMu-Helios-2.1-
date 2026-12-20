@@ -28,6 +28,8 @@ logs/
 models/*.gguf
 models/finetuned/
 models/merged/
+models/helios/
+models/helios/runs/
 datasets/raw/
 datasets/processed/
 datasets/cache/

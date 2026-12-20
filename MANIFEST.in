@@ -13,6 +13,7 @@ recursive-include core *.py
 recursive-include knowledge *.py
 recursive-include monitoring *.py
 recursive-include training *.py *.yaml
+recursive-include helios_lm *.py
 recursive-include .github *.yml *.md
 exclude *.gguf *.db *.sqlite *.exe
 global-exclude __pycache__ *.py[cod]

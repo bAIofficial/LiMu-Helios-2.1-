@@ -244,7 +244,12 @@ class CommandDispatcher:
         self._out(f"Model loaded    : {'yes' if engine.model_loaded else 'no'}")
         if engine.model_loaded and engine.backend is not None:
             info = engine.backend.info()
-            if info.backend == "cuda":
+            if info.executable and "helios_lm" in info.executable:
+                self._out(
+                    f"Backend         : native Helios from scratch on {info.backend.upper()} "
+                    f"(PyTorch, checkpoint {info.model_path})"
+                )
+            elif info.backend == "cuda":
                 self._out(
                     f"Backend         : CUDA llama.cpp on 127.0.0.1:{info.port} "
                     f"(server log: {info.gpu_layers_loaded}/{info.gpu_layers_total} layers on GPU)"

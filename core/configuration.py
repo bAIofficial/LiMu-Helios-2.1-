@@ -49,6 +49,15 @@ class GenerationConfig:
 
 
 @dataclass
+class HeliosRuntimeConfig:
+    # "llama" = GGUF models via llama.cpp; "helios" = trained from-scratch Helios checkpoint via PyTorch.
+    runtime: str = "llama"
+    checkpoint: str = "models/helios/runs/prototype/checkpoints/step-015000"
+    tokenizer: str = "models/helios/tokenizer.json"
+    device: str = "auto"
+
+
+@dataclass
 class EmbeddingConfig:
     model: str = "BAAI/bge-small-en-v1.5"
     dimension: int = 384
@@ -130,6 +139,7 @@ class AppConfig:
     developer_mode: bool
     profile: str
     model: ModelConfig
+    helios: HeliosRuntimeConfig
     generation: GenerationConfig
     embedding: EmbeddingConfig
     retrieval: RetrievalConfig
@@ -219,6 +229,7 @@ def load_config(
 
     paths = _require_mapping(raw.get("paths"), "paths")
     model_raw = _require_mapping(raw.get("model"), "model")
+    helios_raw = _require_mapping(raw.get("helios"), "helios")
     server_raw = _require_mapping(raw.get("server"), "server")
     generation_raw = _require_mapping(raw.get("generation"), "generation")
     embedding_raw = _require_mapping(raw.get("embedding"), "embedding")
@@ -357,6 +368,19 @@ def load_config(
         else data_dir / "logs" / "helios.log",
     )
 
+    runtime_name = str(os.environ.get("HELIOS_RUNTIME") or helios_raw.get("runtime", "llama")).strip().lower()
+    if runtime_name not in {"llama", "helios"}:
+        raise ConfigError("helios.runtime must be 'llama' or 'helios'.")
+    device_name = str(helios_raw.get("device", "auto")).strip().lower()
+    if device_name not in {"auto", "cpu", "cuda"}:
+        raise ConfigError("helios.device must be auto, cpu or cuda.")
+    helios_config = HeliosRuntimeConfig(
+        runtime=runtime_name,
+        checkpoint=str(helios_raw.get("checkpoint", HeliosRuntimeConfig.checkpoint)),
+        tokenizer=str(helios_raw.get("tokenizer", HeliosRuntimeConfig.tokenizer)),
+        device=device_name,
+    )
+
     profile_name = str(os.environ.get("HELIOS_PROFILE") or raw.get("profile") or DEFAULT_PROFILE).strip().lower()
     if profile_name not in PROFILES:
         raise ConfigError(f"profile must be one of: {', '.join(PROFILES)}.")
@@ -381,6 +405,7 @@ def load_config(
         developer_mode=_parse_bool(raw.get("developer_mode", False), "developer_mode"),
         profile=profile_name,
         model=model,
+        helios=helios_config,
         generation=generation,
         embedding=embedding,
         retrieval=retrieval,

@@ -86,9 +86,15 @@ class TerminalInterface:
                 "  Persistent memory disabled by configuration. Conversation history is kept only in this process."
             )
         if load_model:
-            entry = engine.models.get_entry()
-            self._out(f"MODEL: LOADING {entry['name']} ({entry['id']})")
-            self._out(f"  Context length: {config.model.context_length} tokens. Checking memory plan and runtime ...")
+            if config.helios.runtime == "helios":
+                self._out(f"MODEL: LOADING native Helios from-scratch checkpoint ({config.helios.checkpoint})")
+                self._out("  Random-initialized Helios Transformer, trained locally. No pretrained weights are used.")
+            else:
+                entry = engine.models.get_entry()
+                self._out(f"MODEL: LOADING {entry['name']} ({entry['id']})")
+                self._out(
+                    f"  Context length: {config.model.context_length} tokens. Checking memory plan and runtime ..."
+                )
             with self.console.status("Loading model ...", spinner="dots"):
                 engine.initialize(load_model=True)
         else:
@@ -99,7 +105,14 @@ class TerminalInterface:
         self._out("")
         if engine.model_loaded and engine.backend is not None:
             info = engine.backend.info()
-            if info.backend == "cuda":
+            if info.executable and "helios_lm" in info.executable:
+                self._out(
+                    f"MODEL: READY (native Helios from scratch on {info.backend.upper()}, "
+                    f"context {info.context_length} tokens) in {info.load_seconds:.2f} s"
+                    if isinstance(info.load_seconds, float)
+                    else f"MODEL: READY (native Helios from scratch on {info.backend.upper()})"
+                )
+            elif info.backend == "cuda":
                 layer_text = (
                     f"{info.gpu_layers_loaded}/{info.gpu_layers_total} layers on GPU"
                     if info.gpu_layers_loaded is not None and info.gpu_layers_total is not None

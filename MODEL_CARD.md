@@ -2,6 +2,27 @@
 
 LiMu Helios 2.1 is an application that runs third-party open-weight language models locally through llama.cpp. This repository does **not** train or ship the base model weights. Model files are downloaded by `scripts/download_model.py` from their official repositories and verified by size and SHA-256.
 
+## Native Helios from-scratch model (`helios_lm`)
+
+Separate from the Qwen models below, the repository now contains an own decoder-only Transformer in `helios_lm/` with randomly initialized weights and its own byte-level BPE tokenizer. It does not load any pretrained weights.
+
+| Field | Prototype (trained) | Final target (not trained) |
+|---|---|---|
+| Preset | `prototype` | `final` |
+| Real parameter count (from tensors) | 1,721,664 | 1,677,854,720 (meta device) |
+| Status | **Partially trained** (pretraining + tiny SFT) | **Implemented but not trained** |
+| Architecture | 3 layers, d_model 192, 4 heads, d_ff 512, context 128 | deeper/wider, see `helios_lm/config.py` |
+| Tokenizer | own byte BPE, vocabulary 2,048 | same tokenizer |
+| Training data | WikiText-2 raw, English, CC BY-SA 3.0 + GFDL; 4,238,399 tokens | no multi-billion-token corpus collected |
+| Pretraining | 15,000 steps, 30,720,000 tokens, CPU, 1,607 s | not started |
+| Final train loss | 3.1665 | n/a |
+| Validation loss / perplexity | 3.5256 / 33.97 (step 15000, 8 batches); full val ppl 27.14 | n/a |
+| Held-out test loss / perplexity | 3.3092 / 27.36 | n/a |
+| SFT | 40 steps on 7 sample examples; val loss rose to 5.56 (overfit) | not started |
+| Checkpoints | `models/helios/runs/prototype/checkpoints/step-000500` ... `step-015000` (local, gitignored) | none |
+
+Quality: the prototype generates English-like surface text with punctuation but is incoherent and not factual. It is not a replacement for the default chat model; the terminal keeps Qwen via llama.cpp as default and offers native Helios with `HELIOS_RUNTIME=helios`. Full report, commands, hardware analysis and limitations: [docs/HELIOS_FROM_SCRATCH.md](docs/HELIOS_FROM_SCRATCH.md).
+
 ## Registered language models
 
 | Field | Default | Lightweight fallback |

@@ -46,6 +46,14 @@ generation:
   # -1 = random seed on every request
   seed: -1
 
+# Native from-scratch Helios model (helios_lm package).
+# runtime: llama = GGUF models via llama.cpp (default); helios = trained PyTorch checkpoint.
+helios:
+  runtime: llama
+  checkpoint: models/helios/runs/prototype/checkpoints/step-015000
+  tokenizer: models/helios/tokenizer.json
+  device: auto
+
 embedding:
   # Downloaded by fastembed on first use (cached under data/).
   model: BAAI/bge-small-en-v1.5

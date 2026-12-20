@@ -16,6 +16,16 @@ LiMu Helios 2.1 does not bundle a large knowledge corpus, raw Wikipedia dumps, F
 
 These files exist to test and demonstrate the pipeline. **They are not a general knowledge corpus and are not enough to make Helios broadly knowledgeable.** Broader knowledge comes from the base model and from documents you import.
 
+## Helios from-scratch pretraining data
+
+| Dataset | Source | License | Local size |
+|---|---|---|---|
+| WikiText-2 (raw), used for the trained `prototype` tokenizer and model | https://huggingface.co/datasets/Salesforce/wikitext (`wikitext-2-raw-v1`), English Wikipedia | CC BY-SA 3.0 and GFDL | 44,836 raw rows; 17,480 accepted English documents; 12,610,483 characters; 4,238,399 tokens (`helios-en-wikitext2-v1`) |
+| TinyStories (registered, not downloaded) | https://huggingface.co/datasets/roneneldan/TinyStories | CDLA-Sharing-1.0 | 0 bytes |
+| `datasets/training/sample_sft_*.jsonl` (Helios SFT sample) | Written for this project | CC0-1.0, original | 7 train / 2 validation examples; 391 / 79 tokens |
+
+Downloaded files, their SHA-256 hashes, filtering counts and licenses are recorded in `data/helios/` (raw, cleaned, logs) and in `data/helios/processed/helios-en-v1/manifest.json`. These local data directories are not committed to git. WikiText-2 text is not redistributed in the repository; download it with `python -m helios_lm.data fetch --source wikitext2`.
+
 ## External components and their licenses
 
 | Component | Use | License / terms | Link |
